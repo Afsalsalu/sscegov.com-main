@@ -48,6 +48,23 @@ class ExamQualifiedUserApiTests(TestCase):
         data.update(changes)
         return data
 
+    def exemption_payload(self, **changes):
+        data = self.payload()
+        data.pop("exam_completed_at")
+        data.update(
+            {
+                "qualification_type": "main_exam_exemption",
+                "approved_at": "2026-11-20T10:00:00+00:00",
+                "exemption_metadata": {
+                    "reason": "Previously qualified through an approved route",
+                    "reference": "EXEMPT-20",
+                    "approved_by": "SS Centrepreneur",
+                },
+            }
+        )
+        data.update(changes)
+        return data
+
     def request(self, payload, api_key="test-api-key", secure=True):
         body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         timestamp = str(int(datetime.now(dt_timezone.utc).timestamp()))
@@ -77,8 +94,27 @@ class ExamQualifiedUserApiTests(TestCase):
 
         self.assertEqual(first.status_code, 201)
         self.assertEqual(second.status_code, 200)
+        self.assertTrue(first.json()["account_ready"])
+        self.assertTrue(second.json()["account_ready"])
         self.assertEqual(CentreUserAccount.objects.count(), 1)
         self.assertEqual(get_user_model().objects.filter(username="123456789012").count(), 1)
+
+    def test_standard_pass_keeps_existing_response_fields(self):
+        response = self.request(self.payload())
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            set(response.json()),
+            {"ok", "status", "centre_user_id", "matched_by", "account_ready"},
+        )
+        self.assertEqual(response.json()["status"], "created")
+        self.assertEqual(response.json()["matched_by"], "new")
+        self.assertTrue(response.json()["account_ready"])
+        account = CentreUserAccount.objects.get()
+        self.assertEqual(account.exam_status, "Passed")
+        self.assertEqual(account.qualification_type, "main_exam")
+        self.assertIsNotNone(account.exam_completed_at)
+        self.assertIsNone(account.approved_at)
 
     def test_missing_pan_uses_fallback_for_new_account(self):
         response = self.request(self.payload())
@@ -109,6 +145,8 @@ class ExamQualifiedUserApiTests(TestCase):
         self.assertEqual(self.request(self.payload()).status_code, 201)
 
         by_email = self.payload(
+            source_user_id=11,
+            source_candidate_id=21,
             username="123456789013",
             email="candidate@example.com",
             mobile="9876543211",
@@ -119,6 +157,8 @@ class ExamQualifiedUserApiTests(TestCase):
         self.assertEqual(CentreUserAccount.objects.count(), 1)
 
         by_mobile = self.payload(
+            source_user_id=12,
+            source_candidate_id=22,
             username="123456789014",
             email="new@example.com",
             mobile="9876543211",
@@ -129,6 +169,8 @@ class ExamQualifiedUserApiTests(TestCase):
         self.assertEqual(CentreUserAccount.objects.count(), 1)
 
         by_username = self.payload(
+            source_user_id=13,
+            source_candidate_id=23,
             username="123456789014",
             email="another@example.com",
             mobile="9876543212",
@@ -165,3 +207,48 @@ class ExamQualifiedUserApiTests(TestCase):
         self.assertEqual(self.request(update).status_code, 200)
         account.refresh_from_db()
         self.assertTrue(check_password("9876543210", account.user.password))
+
+    def test_valid_exemption_provisions_without_exam_completion(self):
+        response = self.request(self.exemption_payload())
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["account_ready"])
+        account = CentreUserAccount.objects.get()
+        self.assertEqual(account.exam_status, "Passed")
+        self.assertEqual(account.qualification_type, "main_exam_exemption")
+        self.assertIsNone(account.exam_completed_at)
+        self.assertEqual(account.approved_at.isoformat(), "2026-11-20T10:00:00+00:00")
+        self.assertEqual(
+            account.exemption_metadata["reference"],
+            "EXEMPT-20",
+        )
+
+    def test_exemption_delivery_reuses_the_same_account(self):
+        payload = self.exemption_payload()
+        first = self.request(payload)
+        second = self.request(payload)
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["matched_by"], "source_candidate_id")
+        self.assertTrue(second.json()["account_ready"])
+        self.assertEqual(CentreUserAccount.objects.count(), 1)
+        self.assertEqual(get_user_model().objects.count(), 1)
+
+    def test_exemption_requires_approved_at_metadata_and_no_exam_date(self):
+        missing_approval = self.exemption_payload()
+        missing_approval.pop("approved_at")
+        self.assertEqual(self.request(missing_approval).status_code, 400)
+
+        invalid_approval = self.exemption_payload(approved_at="not-a-date")
+        self.assertEqual(self.request(invalid_approval).status_code, 400)
+
+        missing_metadata = self.exemption_payload()
+        missing_metadata.pop("exemption_metadata")
+        self.assertEqual(self.request(missing_metadata).status_code, 400)
+
+        exam_date = self.exemption_payload(
+            exam_completed_at="2026-11-16T10:00:00+00:00"
+        )
+        self.assertEqual(self.request(exam_date).status_code, 400)
+        self.assertEqual(CentreUserAccount.objects.count(), 0)

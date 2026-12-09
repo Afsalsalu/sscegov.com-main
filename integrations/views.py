@@ -8,7 +8,9 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import identify_hasher
-from django.db import transaction
+from time import sleep
+
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
@@ -22,6 +24,9 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 MAX_BODY_BYTES = 65536
 TIMESTAMP_TOLERANCE_SECONDS = 300
+MAIN_EXAM_QUALIFICATION_TYPE = "main_exam"
+MAIN_EXAM_EXEMPTION_TYPE = "main_exam_exemption"
+ACCEPTED_MAIN_EXAM_TYPES = {MAIN_EXAM_QUALIFICATION_TYPE, "main_exam_pass"}
 
 
 class PayloadError(ValueError):
@@ -69,11 +74,11 @@ def _verify_request(request):
     return None, None
 
 
-def _parse_datetime(value):
+def _parse_datetime(value, field):
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except (TypeError, ValueError) as exc:
-        raise PayloadError("exam_completed_at must be a valid ISO-8601 timestamp") from exc
+        raise PayloadError(f"{field} must be a valid ISO-8601 timestamp") from exc
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
     return parsed
@@ -133,6 +138,36 @@ def _contains_plaintext_password_field(value):
     return False
 
 
+def _exemption_metadata(payload):
+    metadata = payload.get("exemption_metadata")
+    if metadata is None:
+        metadata = payload.get("qualification_metadata")
+    if metadata is None:
+        metadata = payload.get("exemption")
+    if metadata is None:
+        metadata = {
+            key: value
+            for key, value in payload.items()
+            if key.startswith("exemption_")
+            or key.startswith("approval_")
+            or key in {"approved_by", "approval_reference", "approval_reason"}
+        }
+    if not isinstance(metadata, dict) or not metadata:
+        raise PayloadError("exemption_metadata must be a non-empty object")
+    if len(metadata) > 20:
+        raise PayloadError("exemption_metadata has too many fields")
+    for key, value in metadata.items():
+        if not isinstance(key, str) or not key.strip():
+            raise PayloadError("exemption_metadata keys must be non-empty strings")
+        if isinstance(value, (dict, list)) or value is None:
+            raise PayloadError("exemption_metadata values must be scalar and non-null")
+        if isinstance(value, str) and not value.strip():
+            raise PayloadError("exemption_metadata values must not be blank")
+        if not isinstance(value, (str, int, float, bool)):
+            raise PayloadError("exemption_metadata values must be scalar")
+    return metadata
+
+
 def _validate_payload(payload):
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise PayloadError("Unsupported or missing schema_version")
@@ -163,7 +198,25 @@ def _validate_payload(payload):
         raise PayloadError("aadhaar_number must contain exactly 12 digits")
     if payload.get("exam_status") != "Passed":
         raise PayloadError("Only Passed exam_status can be synchronized")
-    _parse_datetime(payload.get("exam_completed_at"))
+
+    qualification_type = payload.get("qualification_type") or MAIN_EXAM_QUALIFICATION_TYPE
+    if qualification_type == MAIN_EXAM_EXEMPTION_TYPE:
+        exam_completed_at = payload.get("exam_completed_at")
+        if exam_completed_at not in (None, ""):
+            raise PayloadError(
+                "exam_completed_at must be omitted for a main exam exemption"
+            )
+        approved_at = _parse_datetime(payload.get("approved_at"), "approved_at")
+        exemption_metadata = _exemption_metadata(payload)
+    elif qualification_type in ACCEPTED_MAIN_EXAM_TYPES:
+        exam_completed_at = _parse_datetime(
+            payload.get("exam_completed_at"), "exam_completed_at"
+        )
+        approved_at = None
+        exemption_metadata = {}
+        qualification_type = MAIN_EXAM_QUALIFICATION_TYPE
+    else:
+        raise PayloadError("qualification_type is not supported")
     pan_card_number = str(payload.get("pan_card_number") or "").strip()
 
     centre = payload.get("centre") or {}
@@ -181,6 +234,14 @@ def _validate_payload(payload):
         "email": email,
         "mobile": mobile,
         "aadhaar_number": int(aadhaar),
+        "source_system": payload["source_system"],
+        "source_user_id": payload["source_user_id"],
+        "source_candidate_id": payload["source_candidate_id"],
+        "exam_status": "Passed",
+        "qualification_type": qualification_type,
+        "exam_completed_at": exam_completed_at,
+        "approved_at": approved_at,
+        "exemption_metadata": exemption_metadata,
         "pan_card_number": pan_card_number,
         "address": address,
         "password_hash": password_hash,
@@ -203,6 +264,32 @@ def _validate_payload(payload):
 
 
 def _matching_account(data):
+    source_matches = list(
+        CentreUserAccount.objects.select_related("user")
+        .filter(
+            source_system=data["source_system"],
+            source_candidate_id=data["source_candidate_id"],
+        )
+        .order_by("id")[:2]
+    )
+    if len(source_matches) > 1:
+        raise PayloadError("Source candidate ID matches multiple destination accounts")
+    if source_matches:
+        return source_matches[0], "source_candidate_id"
+
+    source_user_matches = list(
+        CentreUserAccount.objects.select_related("user")
+        .filter(
+            source_system=data["source_system"],
+            source_user_id=data["source_user_id"],
+        )
+        .order_by("id")[:2]
+    )
+    if len(source_user_matches) > 1:
+        raise PayloadError("Source user ID matches multiple destination accounts")
+    if source_user_matches:
+        return source_user_matches[0], "source_user_id"
+
     lookup = (
         Q(username__iexact=data["username"])
         | Q(user__username__iexact=data["username"])
@@ -262,6 +349,63 @@ def _user_for_account(account, data):
     return user
 
 
+def _provision_account(data):
+    for attempt in range(3):
+        try:
+            with transaction.atomic():
+                account, matched_by = _matching_account(data)
+                if account is not None:
+                    account = CentreUserAccount.objects.select_for_update().select_related(
+                        "user"
+                    ).get(pk=account.pk)
+                user = _user_for_account(account, data)
+                values = {
+                    "user": user,
+                    "name": data["full_name"],
+                    "username": data["username"],
+                    "owner_centre": data["centre"]["owner_centre"],
+                    "mobile": data["mobile"],
+                    "aadhaar_number": data["aadhaar_number"],
+                    "email": data["email"],
+                    "centre_owner_address": data["address"][:255],
+                    "centre_name": data["centre"]["centre_name"],
+                    "centre_phone_number": data["centre"]["centre_phone_number"],
+                    "state": data["centre"]["state"],
+                    "district": data["centre"]["district"],
+                    "taluk": data["centre"]["taluk"],
+                    "rural_areas": data["centre"]["rural_areas"],
+                    "ward_number": data["centre"]["ward_number"],
+                    "centre_email": data["centre"]["centre_email"],
+                    "address": data["address"],
+                    "is_active": True,
+                    "location": data["centre"]["location"],
+                    "source_system": data["source_system"],
+                    "source_user_id": data["source_user_id"],
+                    "source_candidate_id": data["source_candidate_id"],
+                    "exam_status": data["exam_status"],
+                    "qualification_type": data["qualification_type"],
+                    "exam_completed_at": data["exam_completed_at"],
+                    "approved_at": data["approved_at"],
+                    "exemption_metadata": data["exemption_metadata"],
+                }
+                if account is None:
+                    values["pan_card_number"] = data["pan_card_number"] or "-"
+                    account = CentreUserAccount.objects.create(**values)
+                    status = "created"
+                else:
+                    if data["pan_card_number"]:
+                        values["pan_card_number"] = data["pan_card_number"]
+                    for field, value in values.items():
+                        setattr(account, field, value)
+                    account.save()
+                    status = "updated"
+                return account, matched_by or "new", status
+        except (IntegrityError, OperationalError):
+            if attempt == 2:
+                raise
+            sleep(0.05 * (attempt + 1))
+
+
 @csrf_exempt
 @require_POST
 def exam_qualified_user(request):
@@ -278,41 +422,7 @@ def exam_qualified_user(request):
 
     try:
         data = _validate_payload(payload)
-        with transaction.atomic():
-            account, matched_by = _matching_account(data)
-            user = _user_for_account(account, data)
-            values = {
-                "user": user,
-                "name": data["full_name"],
-                "username": data["username"],
-                "owner_centre": data["centre"]["owner_centre"],
-                "mobile": data["mobile"],
-                "aadhaar_number": data["aadhaar_number"],
-                "email": data["email"],
-                "centre_owner_address": data["address"][:255],
-                "centre_name": data["centre"]["centre_name"],
-                "centre_phone_number": data["centre"]["centre_phone_number"],
-                "state": data["centre"]["state"],
-                "district": data["centre"]["district"],
-                "taluk": data["centre"]["taluk"],
-                "rural_areas": data["centre"]["rural_areas"],
-                "ward_number": data["centre"]["ward_number"],
-                "centre_email": data["centre"]["centre_email"],
-                "address": data["address"],
-                "is_active": True,
-                "location": data["centre"]["location"],
-            }
-            if account is None:
-                values["pan_card_number"] = data["pan_card_number"] or "-"
-                account = CentreUserAccount.objects.create(**values)
-                status = "created"
-            else:
-                if data["pan_card_number"]:
-                    values["pan_card_number"] = data["pan_card_number"]
-                for field, value in values.items():
-                    setattr(account, field, value)
-                account.save()
-                status = "updated"
+        account, matched_by, status = _provision_account(data)
     except PayloadError as exc:
         return _json_error(str(exc), 400)
     except Exception:
@@ -324,7 +434,8 @@ def exam_qualified_user(request):
             "ok": True,
             "status": status,
             "centre_user_id": account.pk,
-            "matched_by": matched_by or "new",
+            "matched_by": matched_by,
+            "account_ready": True,
         },
         status=201 if status == "created" else 200,
     )
