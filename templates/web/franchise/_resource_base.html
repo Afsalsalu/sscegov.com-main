@@ -1,0 +1,102 @@
+{% extends "web/franchise/base.html" %}
+{# Shared page for Software, Online Class and Download Forms. #}
+
+{% block head_extra %}
+{% include "web/franchise/services/_state_styles.html" %}
+<style>
+.rs-page .st-hero svg.st-waves { left: 0; width: 100%; }
+.rs-page .st-hero svg.rs-art { position: absolute; right: 8%; bottom: 8px; width: 190px; height: 112px; }
+.rs-page .st-title, .rs-page .st-hero p { max-width: calc(100% - 240px); }
+.rs-page .st-total { display: inline-flex; align-items: center; gap: 9px; }
+.rs-page .st-total svg { width: 19px; height: 19px; color: #0d5be1; }
+.rs-list { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; }
+.rs-card { display: flex; align-items: center; gap: 22px; min-width: 0; padding: 12px 20px 12px 14px; background: #fff; border: 1px solid #d7e5fa; border-radius: 16px; box-shadow: 0 4px 14px rgba(16,42,86,.05); }
+.rs-card[hidden] { display: none; }
+.rs-icon { display: grid; place-items: center; flex: none; width: 66px; height: 66px; border-radius: 12px; background: #eaf2ff; color: #0d5be1; overflow: hidden; }
+.rs-icon img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.rs-icon svg { width: 36px; height: 36px; }
+.rs-icon.rs-file { position: relative; background: #fff1f1; color: #e5484d; }
+.rs-icon.rs-file b { position: absolute; bottom: 7px; padding: 0 5px; border-radius: 3px; background: #e5484d; color: #fff; font-size: 10px; line-height: 15px; }
+.rs-icon.rs-file svg { margin-bottom: 12px; }
+.rs-thumb { position: relative; display: block; flex: none; width: 150px; aspect-ratio: 16 / 9; padding: 0; border-radius: 10px; overflow: hidden; background: #12213f; cursor: pointer; }
+.rs-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rs-thumb span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(10,25,55,.22); }
+.rs-thumb svg { width: 38px; height: 38px; }
+.rs-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rs-info h2 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 700; color: #102a56; }
+.rs-info p { margin: 4px 0 0; font-size: 14px; color: #64748b; }
+.rs-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13px; color: #64748b; }
+.rs-meta span { display: inline-flex; align-items: center; gap: 7px; }
+.rs-meta svg { width: 15px; height: 15px; }
+.rs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex: none; min-width: 118px; height: 40px; padding: 0 20px; border: 1px solid #0d5be1; border-radius: 10px; background: #0d5be1; color: #fff; font-size: 14px; font-weight: 600; transition: background .15s, color .15s; }
+.rs-btn:hover { background: #0a4cc0; color: #fff; }
+.rs-btn svg { width: 17px; height: 17px; }
+.rs-btn.rs-outline { background: #fff; color: #0d5be1; }
+.rs-btn.rs-outline:hover { background: #0d5be1; color: #fff; }
+.rs-btn.rs-off { border-color: #d7e5fa; background: #eef3fb; color: #8a97ad; }
+@media (max-width: 900px) {
+  .rs-page .st-hero svg.rs-art { right: 8px; width: 140px; height: 83px; }
+  .rs-page .st-title, .rs-page .st-hero p { max-width: calc(100% - 140px); }
+}
+@media (max-width: 640px) {
+  .rs-page .st-hero svg.rs-art { width: 92px; height: 54px; }
+  .rs-page .st-title, .rs-page .st-hero p { max-width: calc(100% - 90px); }
+  .rs-card { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; text-align: center; }
+  .rs-icon { align-self: center; }
+  .rs-thumb { width: 100%; }
+  .rs-meta { justify-content: center; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="relative min-h-screen group-data-[sidebar-size=sm]:min-h-sm st-page rs-page">
+  <div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)]">
+    <div class="st-hero">
+      <svg class="st-waves" viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M300 140 C420 130 470 78 560 80 C660 82 700 122 800 112 C890 102 930 50 1000 44 V140 Z" fill="#d3e5ff" opacity=".6"/>
+        <path d="M420 140 C520 140 600 100 700 106 C800 112 880 140 1000 92 V140 Z" fill="#c4dbff" opacity=".45"/>
+      </svg>
+      <svg class="rs-art" viewBox="0 0 190 112" aria-hidden="true">
+        <path d="M26 96 C12 88 8 74 11 64 C24 69 30 82 26 96 Z M28 96 C24 78 28 62 38 52 C45 70 41 86 28 96 Z" fill="#45a860"/>
+        <path d="M17 94 H40 L37 108 H20 Z" fill="#3b82f6"/>
+        <path d="M60 24 L162 16 L150 94 H50 Z" fill="#1d4fc4"/>
+        <path d="M65 29 L155 22 L145 88 H56 Z" fill="#fff"/>
+        <path d="M38 98 H164 L168 106 H40 Z" fill="#33558f"/>
+        {% block art %}{% endblock %}
+      </svg>
+      <div class="st-title"><i data-lucide="{% block icon %}{% endblock %}"></i><h1>{% block title %}{% endblock %}</h1></div>
+      <p>{% block subtitle %}{% endblock %}</p>
+    </div>
+    <div class="st-body">
+      <div class="st-toolbar">
+        <div class="st-search">
+          <i data-lucide="search"></i>
+          <input id="searchInput" type="text" placeholder="{% block search %}{% endblock %}" aria-label="Search" autocomplete="off">
+        </div>
+        <span class="st-total"><i data-lucide="layout-grid"></i>{% block total %}{% endblock %}</span>
+      </div>
+      <div class="rs-list">{% block rows %}{% endblock %}</div>
+      <div class="st-empty" id="resourceEmpty" hidden>No matching results.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const input = document.getElementById("searchInput");
+    const cards = document.querySelectorAll(".rs-card");
+    const empty = document.getElementById("resourceEmpty");
+    input.addEventListener("input", function () {
+      const query = input.value.toLowerCase().trim();
+      let shown = 0;
+      cards.forEach(function (card) {
+        card.hidden = !card.dataset.search.toLowerCase().includes(query);
+        if (!card.hidden) shown++;
+      });
+      empty.hidden = shown > 0 || cards.length === 0;
+    });
+  });
+</script>
+{% block scripts %}{% endblock %}
+{% endblock %}

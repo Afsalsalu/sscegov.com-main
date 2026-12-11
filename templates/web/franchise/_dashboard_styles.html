@@ -1,0 +1,49 @@
+<style>
+/* Dashboard content only. */
+/* Content */
+body.cdx .cdx-main { padding: 70px 20px 40px; min-width: 0; }
+body.cdx .cdx-main > * + * { margin-top: 18px; }
+body.cdx .cdx-card { background: #fff; border: 1px solid var(--l); border-radius: 12px; box-shadow: 0 1px 3px rgba(20,33,61,.05); }
+body.cdx .cdx-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+body.cdx .cdx-head h2 { font-size: 16px; font-weight: 700; color: var(--n); }
+body.cdx .cdx-main a { color: var(--b); }
+body.cdx .cdx-ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--t); color: var(--b); }
+body.cdx .cdx-ico svg { width: 20px; height: 20px; }
+body.cdx .cdx-actions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 12px; }
+body.cdx .cdx-main a.cdx-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 104px; padding: 12px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--n); transition: transform .15s, box-shadow .15s, border-color .15s; }
+body.cdx a.cdx-action:hover { transform: translateY(-3px); border-color: #b9d0ff; box-shadow: 0 10px 22px rgba(20,87,217,.13); }
+body.cdx .cdx-action img { width: 40px; height: 40px; object-fit: contain; }
+body.cdx .cdx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+body.cdx .cdx-stat { display: flex; align-items: center; gap: 12px; padding: 14px; min-width: 0; }
+body.cdx .cdx-stat strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+body.cdx .cdx-alert { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--t); border: 1px solid #d5e3ff; border-radius: 10px; font-size: 13px; }
+body.cdx .cdx-alert strong { white-space: nowrap; color: var(--b); }
+body.cdx .cdx-alert marquee { min-width: 0; flex: 1; }
+body.cdx .cdx-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+body.cdx .cdx-panel { padding: 16px; }
+body.cdx .cdx-list { max-height: 320px; overflow-y: auto; }
+body.cdx .cdx-item { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--l); }
+body.cdx .cdx-item img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex: none; }
+body.cdx .cdx-item h3 { font-size: 14px; font-weight: 600; }
+body.cdx .cdx-item p, body.cdx .cdx-item a, body.cdx .cdx-item time { font-size: 12px; color: var(--m); overflow-wrap: anywhere; }
+body.cdx .cdx-empty { padding: 28px 0; text-align: center; color: var(--m); font-size: 13px; }
+body.cdx .cdx-wallet { padding: 14px; border: 1px solid var(--l); border-radius: 10px; }
+body.cdx .cdx-wallet > strong { display: block; margin: 2px 0 12px; font-size: 24px; color: var(--b); }
+body.cdx .cdx-main a.cdx-btn { display: block; padding: 9px; text-align: center; border-radius: 8px; background: var(--b); color: #fff; font-weight: 600; }
+body.cdx .cdx-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #f7f9fc; font-size: 13px; font-weight: 600; }
+body.cdx .cdx-row svg { width: 16px; height: 16px; }
+body.cdx .cdx-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 14px 16px; }
+body.cdx .cdx-info > div { display: flex; gap: 12px; align-items: center; }
+body.cdx .cdx-info p { font-size: 12px; color: var(--m); }
+body.cdx .cdx-info strong { display: block; font-size: 14px; color: var(--n); }
+@media (max-width: 1199px) {
+  body.cdx .cdx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.cdx .cdx-columns, body.cdx .cdx-info { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  body.cdx .cdx-main { padding-left: 12px; padding-right: 12px; }
+  body.cdx .cdx-actions-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  body.cdx .cdx-stats { gap: 8px; }
+  body.cdx .cdx-stat { flex-direction: column; text-align: center; gap: 6px; }
+}
+</style>

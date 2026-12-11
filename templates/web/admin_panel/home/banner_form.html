@@ -1,0 +1,124 @@
+{% extends "web/admin_panel/home/_banner_base.html" %}
+
+{% block banner_content %}
+<div class="bn-narrow">
+  <div class="bn-head">
+    <div>
+      <h1>{% if object %}Edit Banner{% else %}Add New Banner{% endif %}</h1>
+      <p>{% if object %}Update this banner's details or replace its image.{% else %}Upload an image to show on the franchise dashboard.{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="bn-card">
+    <form method="post" enctype="multipart/form-data" class="bn-form" id="banner-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="bn-alert bn-alert-error">{{ form.non_field_errors|striptags }}</div>{% endif %}
+
+      <div class="bn-field{% if form.title.errors %} has-error{% endif %}">
+        <label for="{{ form.title.id_for_label }}">Banner Title</label>
+        {{ form.title }}
+        <p class="bn-hint">Optional, up to 150 characters.</p>
+        {% for error in form.title.errors %}<p class="bn-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="bn-field{% if form.image.errors %} has-error{% endif %}">
+        <label for="{{ form.image.id_for_label }}">Banner Image</label>
+        <div class="bn-drop" id="banner-drop">
+          <span class="bn-drop-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 19h14"/></svg></span>
+          <strong id="banner-drop-title">Drag and drop your banner image here.</strong>
+          <span class="bn-sub">or click to browse. JPG, PNG or WEBP, up to 5 MB.{% if object %} Leave empty to keep the current image.{% endif %}</span>
+          {{ form.image }}
+        </div>
+        <p class="bn-error" id="banner-file-error" role="alert"></p>
+        {% for error in form.image.errors %}<p class="bn-error">{{ error }}</p>{% endfor %}
+        {# form.initial keeps the stored image even after a rejected upload #}
+        <div class="bn-preview" id="banner-preview"{% if not form.initial.image %} hidden{% endif %}>
+          <img id="banner-preview-img" alt="Banner preview"{% if form.initial.image %} src="{{ form.initial.image.url }}"{% endif %}>
+          <p class="bn-hint" id="banner-preview-name">{% if form.initial.image %}Current image{% endif %}</p>
+        </div>
+      </div>
+
+      <div class="bn-field{% if form.display_order.errors %} has-error{% endif %}">
+        <label for="{{ form.display_order.id_for_label }}">Display Order</label>
+        {{ form.display_order }}
+        <p class="bn-hint">Lower numbers are shown first.</p>
+        {% for error in form.display_order.errors %}<p class="bn-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="bn-field">
+        <label class="bn-switch" for="{{ form.is_active.id_for_label }}">
+          {{ form.is_active }}<span class="bn-track" aria-hidden="true"></span>
+          <span><strong>Active Status</strong><br><span class="bn-switch-text">Active banners appear on the franchise dashboard.</span></span>
+        </label>
+      </div>
+
+      <div class="bn-footer">
+        <a href="{% url 'web:banner_list' %}" class="bn-btn bn-secondary">Cancel</a>
+        <button type="submit" class="bn-btn bn-primary" id="banner-save">
+          <span class="bn-spinner" aria-hidden="true"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg><span>Save Banner</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block banner_script %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("banner-form");
+    const input = form.querySelector("input[type=file]");
+    const drop = document.getElementById("banner-drop");
+    const preview = document.getElementById("banner-preview");
+    const image = document.getElementById("banner-preview-img");
+    const name = document.getElementById("banner-preview-name");
+    const title = document.getElementById("banner-drop-title");
+    const fileError = document.getElementById("banner-file-error");
+    const save = document.getElementById("banner-save");
+    const original = image.getAttribute("src");
+    let url = null;
+
+    ["dragenter", "dragover"].forEach(function (type) {
+      drop.addEventListener(type, function () { drop.classList.add("is-over"); });
+    });
+    ["dragleave", "drop"].forEach(function (type) {
+      drop.addEventListener(type, function () { drop.classList.remove("is-over"); });
+    });
+
+    input.addEventListener("change", function () {
+      const file = input.files[0];
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      fileError.textContent = "";
+
+      if (file && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+        fileError.textContent = "Only JPG, PNG or WEBP images are allowed.";
+      } else if (file && file.size > 5 * 1024 * 1024) {
+        fileError.textContent = "Image must be 5 MB or smaller.";
+      }
+
+      if (!file || fileError.textContent) {
+        input.value = "";
+        title.textContent = "Drag and drop your banner image here.";
+        preview.hidden = !original;
+        if (original) { image.src = original; name.textContent = "Current image"; }
+        return;
+      }
+      url = URL.createObjectURL(file);
+      image.src = url;
+      name.textContent = file.name;
+      title.textContent = "Drop or click to replace the image.";
+      preview.hidden = false;
+    });
+
+    form.addEventListener("submit", function () {
+      save.disabled = true;
+      save.classList.add("is-saving");
+    });
+    window.addEventListener("pageshow", function () {
+      save.disabled = false;
+      save.classList.remove("is-saving");
+    });
+  });
+</script>
+{% endblock %}

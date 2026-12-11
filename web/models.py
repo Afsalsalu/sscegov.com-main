@@ -4,6 +4,10 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.contrib.sessions.models import Session
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from PIL import Image
 from django.db.models import Max
 from django.urls import reverse
 from django.utils import timezone
@@ -631,23 +635,6 @@ class Employee(models.Model):
 
 
                            
-class OnlineClass(models.Model):
-    title = models.CharField(max_length=255)
-    class_video_link = models.URLField(blank=True, null=True)
-    description = models.CharField(max_length=255, blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    is_active = models.BooleanField(default=True)
-
-    def update_service(self, **kwargs):
-        """
-        Update the service attributes with the provided kwargs.
-        """
-        for field, value in kwargs.items():
-            setattr(self, field, value)
-        self.save()
-
-
 class DownloadForm(models.Model):
     title = models.CharField(max_length=255)
     pdf = models.FileField(upload_to='media/downloadform')
@@ -1061,3 +1048,57 @@ class Ledger(models.Model):
 
 # //////////////////////////////////////////// ACCOUNTS MODELS END //////////////////////////////////////////// #
 
+
+BANNER_MAX_BYTES = 5 * 1024 * 1024
+BANNER_FORMATS = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "webp": "WEBP"}
+
+
+def validate_banner_image(file):
+    """Check size, extension and the actual image content of a new upload."""
+    if getattr(file, "_committed", False):
+        return  # already stored; only new uploads are checked
+    if file.size > BANNER_MAX_BYTES:
+        raise ValidationError("Image must be 5 MB or smaller.")
+    expected = BANNER_FORMATS.get(file.name.rsplit(".", 1)[-1].lower())
+    if not expected:
+        raise ValidationError("Only JPG, PNG or WEBP images are allowed.")
+    try:
+        file.seek(0)
+        with Image.open(file) as image:
+            actual = image.format
+            image.verify()
+    except Exception:
+        raise ValidationError("The file is not a valid image.")
+    finally:
+        file.seek(0)
+    if actual != expected:
+        raise ValidationError("File content does not match its JPG, PNG or WEBP extension.")
+
+
+class Banner(models.Model):
+    image = models.ImageField(upload_to="banners/", validators=[validate_banner_image])
+    title = models.CharField(max_length=150, blank=True)
+    is_active = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "id"]
+
+    def __str__(self):
+        return self.title or f"Banner {self.pk}"
+
+    def save(self, *args, **kwargs):
+        old_name = None
+        if self.pk:
+            old_name = Banner.objects.filter(pk=self.pk).values_list("image", flat=True).first()
+        super().save(*args, **kwargs)
+        if old_name and old_name != self.image.name:
+            self.image.storage.delete(old_name)
+
+
+@receiver(post_delete, sender=Banner)
+def delete_banner_file(sender, instance, **kwargs):
+    if instance.image:
+        instance.image.storage.delete(instance.image.name)

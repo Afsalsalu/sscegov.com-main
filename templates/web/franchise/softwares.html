@@ -1,32 +1,27 @@
-{% extends "web/franchise/base.html" %}
-{% load static %}
+{% extends "web/franchise/_resource_base.html" %}
 
-{% block content %}
-<link rel="stylesheet" href="{% static 'web/css/non.css' %}" />
+{% block icon %}box{% endblock %}
+{% block title %}Software{% endblock %}
+{% block subtitle %}Access and use SSC approved software tools.{% endblock %}
+{% block search %}Search software...{% endblock %}
+{% block total %}Total Softwares: {{ softwares|length }}{% endblock %}
+{% block art %}
+<circle cx="105" cy="55" r="17" fill="none" stroke="#3b82f6" stroke-width="9" stroke-dasharray="8 5.35"/>
+<circle cx="105" cy="55" r="11" fill="none" stroke="#3b82f6" stroke-width="9"/>
+{% endblock %}
 
-<div class="relative min-h-screen group-data-[sidebar-size=sm]:min-h-sm">
-    <div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)] pb-[calc(theme('spacing.header')_*_0.8)] px-4 group-data-[navbar=bordered]:pt-[calc(theme('spacing.header')_*_1.3)] group-data-[navbar=hidden]:pt-0 group-data-[layout=horizontal]:mx-auto group-data-[layout=horizontal]:max-w-screen-2xl group-data-[layout=horizontal]:px-0 group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:ltr:md:ml-auto group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:rtl:md:mr-auto group-data-[layout=horizontal]:md:pt-[calc(theme('spacing.header')_*_1.6)] group-data-[layout=horizontal]:px-3 group-data-[layout=horizontal]:group-data-[navbar=hidden]:pt-[calc(theme('spacing.header')_*_0.9)]">
-        <div class="container-fluid group-data-[content=boxed]:max-w-boxed mx-auto">
-            <h4 class="py-4"></h4>
-            <div class="grid grid-cols-12 2xl:grid-cols-12 gap-x-5">
-                
-                {% for software in softwares %}
-                <div class="col-span-12 card md:col-span-6 lg:col-span-3 2xl:col-span-2">
-                    <div class="card service-category2" style="background-color: skyblue;">
-                        <div class="card-body text-center">
-                            <div class="flex items-center justify-center mx-auto rounded-full size-14 bg-custom-100 text-custom-500 dark:bg-custom-500/20">
-                                <img class="mb-3" style="width:70px;" src="{{ software.logo.url }}" alt="{{ software.title }}">
-                            </div>
-                            <h5 class="title-5 mt-3" style="color: currentcolor;">{{ software.title }}</h5>
-                            <a href="{{ software.site_link }}" target="_blank" class="mt-3 text-orange-500 bg-white border-orange-500 btn hover:text-white hover:bg-orange-600 hover:border-orange-600 focus:text-white focus:bg-orange-600 focus:border-orange-600 focus:ring focus:ring-orange-100 active:text-white active:bg-orange-600 active:border-orange-600 active:ring active:ring-orange-100 dark:bg-zink-700 dark:hover:bg-orange-500 dark:ring-orange-400/20 dark:focus:bg-orange-500">Access</a>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-                
-            </div>
-        </div>
-    </div>
-</div>
-
+{% block rows %}
+{% for software in softwares %}
+<article class="rs-card" data-search="{{ software.title }}">
+  <span class="rs-icon">{% if software.logo %}<img src="{{ software.logo.url }}" alt="{{ software.title }}">{% else %}<i data-lucide="monitor"></i>{% endif %}</span>
+  <div class="rs-info"><h2>{{ software.title }}</h2><p>SSC software application</p></div>
+  {% if software.site_link %}
+  <a class="rs-btn" href="{{ software.site_link }}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>Access</a>
+  {% else %}
+  <span class="rs-btn rs-off">No link yet</span>
+  {% endif %}
+</article>
+{% empty %}
+<div class="st-empty">No software is available yet.</div>
+{% endfor %}
 {% endblock %}

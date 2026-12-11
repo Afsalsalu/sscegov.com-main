@@ -16,7 +16,7 @@ from django.contrib.auth.views import PasswordChangeView
 from django.core import serializers
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -65,13 +65,13 @@ from captcha.views import captcha_refresh as captcha_package_refresh
 from sib_api_v3_sdk.rest import ApiException
 
 # forms
-from .forms import (CentreUserForm,
+from .forms import (BannerForm, CentreUserForm,
                     CustomPasswordChangeForm,
                     CustomPasswordResetForm, DepartmentForm, EmployeeForm,
                     HeadOfficeForm, KeralaSubCentreForm, LoginForm,
                     ServiceFilterForm, StateForm)
 # models
-from .models import (AboutBlog, AboutPage, AddState, Career, CareerForm,
+from .models import (AboutBlog, AboutPage, AddState, Banner, Career, CareerForm,
                      CentreUserAccount, CertificatePayment, Contact,
                      Department, DownloadForm, Employee, FailedLoginAttempt,
                      HeadOffice, HomeLogoBrand,
@@ -1538,6 +1538,56 @@ class DeleteMediaView(AdminOrHeadOfficeRequiredMixin, DeleteView):
         return HttpResponseRedirect(success_url)
 
 
+# Admin - banners
+class BannerListView(AdminOrHeadOfficeRequiredMixin, ListView):
+    model = Banner
+    template_name = "web/admin_panel/home/banner_list.html"
+    context_object_name = "banners"
+
+
+class BannerFormMixin(AdminOrHeadOfficeRequiredMixin):
+    model = Banner
+    form_class = BannerForm
+    template_name = "web/admin_panel/home/banner_form.html"
+    success_url = reverse_lazy("web:banner_list")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, self.success_message)
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Banner was not saved. Please correct the errors below.")
+        return super().form_invalid(form)
+
+
+class BannerCreateView(BannerFormMixin, CreateView):
+    success_message = "Banner uploaded successfully."
+
+
+class BannerUpdateView(BannerFormMixin, UpdateView):
+    success_message = "Banner updated successfully."
+
+
+class BannerDeleteView(AdminOrHeadOfficeRequiredMixin, View):
+    def post(self, request, pk):
+        get_object_or_404(Banner, pk=pk).delete()
+        messages.success(request, "Banner deleted successfully.")
+        return redirect("web:banner_list")
+
+
+class BannerToggleView(AdminOrHeadOfficeRequiredMixin, View):
+    def post(self, request, pk):
+        banner = get_object_or_404(Banner, pk=pk)
+        banner.is_active = not banner.is_active
+        banner.save(update_fields=["is_active", "updated_at"])
+        message = "Banner enabled." if banner.is_active else "Banner disabled."
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"is_active": banner.is_active, "message": message})
+        messages.success(request, message)
+        return redirect("web:banner_list")
+
+
 # Exam Registration
 # class ExamRegisterListView(AdminOrHeadOfficeRequiredMixin, ListView):
 #     model = UserRegistration
@@ -2286,6 +2336,8 @@ class DistrictDashboardView(KeralaRequiredMixin, TemplateView):
         wallet_total = ac_master.currentbalance if ac_master else '0'
         context.update(
             {
+                "banners": Banner.objects.filter(is_active=True),
+                "online_classes": OnlineClass.objects.filter(is_active=True).order_by("-created_at")[:3],
                 "latest_news": latest_news,
                 "district_detail": district_detail,
                 "popular_services": popular_services,
@@ -2629,6 +2681,12 @@ class StateListView(ListView):
     model = AddState
     template_name = "web/franchise/services/state_list.html"
     context_object_name = "states"
+
+    def get_queryset(self):
+        # Counts every service, matching what the state detail page lists.
+        return AddState.objects.annotate(
+            service_count=Count("services")
+        ).order_by("pk")
 
 
 class StateDetailView(DetailView):
@@ -5798,7 +5856,7 @@ class CashBookSearchView(LoginRequiredMixin, TemplateView):
 
 
 
-from django.db.models import Q
+from django.db.models import Count, Q
 class CashBookView(LoginRequiredMixin, View):
     def get(self, request, account_code, start_date, end_date):
         start_date = parse_date(start_date)

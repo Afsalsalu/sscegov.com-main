@@ -1,0 +1,28 @@
+{% load franchise_tags %}{% franchise_header user as fh %}
+<div class="cdx-welcome">
+  <small>Welcome back,</small>
+  <strong>{% if fh.centre %}{{ fh.centre.centre_name|default:fh.centre.owner_centre }}{% else %}{{ user.username }}{% endif %}</strong>
+</div>
+<div class="cdx-actions">
+  <a class="cdx-balance" href="{% url 'web:wallet' %}">
+    <i data-lucide="wallet"></i>
+    <span><small>Wallet Balance</small><strong>₹ {{ fh.wallet_total|floatformat:"2g" }}</strong></span>
+  </a>
+  <button type="button" id="fullscreen-btn" class="cdx-icon-btn" aria-label="Toggle full screen"><i data-lucide="maximize"></i></button>
+  <details class="cdx-profile">
+    <summary aria-label="Account menu">
+      {% if fh.centre %}<span class="cdx-who"><strong>{{ fh.centre.owner_centre }}</strong><small>Centre ID: {{ fh.centre.formatted_id }}</small></span>{% endif %}
+      <span class="cdx-avatar">
+        {% if fh.centre.photo %}<img src="{{ fh.centre.photo.url }}" alt="">{% else %}<i data-lucide="user"></i>{% endif %}
+      </span>
+    </summary>
+    <div class="cdx-menu">
+      <a href="{% url 'web:keraladistrict_profile' %}">Profile</a>
+      {% if fh.centre %}<a href="{% url 'web:change_password' fh.centre.id %}">Change Password</a>{% endif %}
+      <form id="logout-form" method="post" action="{% url 'web:logout_view' %}">
+        {% csrf_token %}
+        <button type="button" onclick="confirmLogout()">Log Out</button>
+      </form>
+    </div>
+  </details>
+</div>

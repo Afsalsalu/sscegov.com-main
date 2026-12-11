@@ -12,7 +12,7 @@ from django.forms import DateInput
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from .models import (CentreUserAccount, Department, Employee, HeadOffice,Table_Accountsmaster,Table_Companydetailsmaster,
+from .models import (Banner, CentreUserAccount, Department, Employee, HeadOffice,Table_Accountsmaster,Table_Companydetailsmaster,
                      KeralaSubCentre, State)
 
 User = get_user_model()
@@ -610,3 +610,8 @@ class ComapnyDetailsMasterForm(forms.ModelForm):
     
 
 
+class BannerForm(forms.ModelForm):
+    class Meta:
+        model = Banner
+        fields = ["image", "title", "display_order", "is_active"]
+        widgets = {"image": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp"})}

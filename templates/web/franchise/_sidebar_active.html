@@ -1,0 +1,45 @@
+<script>
+/* Runs before app.js, so the collapsed-menu copy it takes keeps the classes. */
+(function () {
+  var path = location.pathname;
+  var links = Array.prototype.slice.call(document.querySelectorAll("#navbar-nav a[href^='/']"));
+  /* Pages that live under a menu item but not under its URL. */
+  var aliases = [
+    ["/franchise-dashboard/services/", "{% url 'web:state_list' %}"],
+    ["/franchise-dashboard/add-wallet/", "{% url 'web:wallet' %}"]
+  ];
+  aliases.forEach(function (a) { if (path.indexOf(a[0]) === 0) { path = a[1]; } });
+  var best = null;
+  links.forEach(function (link) {
+    var href = link.getAttribute("href");
+    if (path.indexOf(href) === 0 && (!best || href.length > best.getAttribute("href").length)) { best = link; }
+  });
+  function openParents(el) {
+    for (var box = el.closest(".dropdown-content"); box; box = box.parentElement.closest(".dropdown-content")) {
+      box.classList.remove("hidden");
+      var toggle = box.previousElementSibling;
+      if (toggle) { toggle.classList.add("show", "ssc-parent"); }
+    }
+  }
+  if (best) {
+    best.classList.add("ssc-active");
+    best.setAttribute("aria-current", "page");
+    /* After app.js has set up the menu, which would otherwise close it. */
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var current = document.querySelector("#navbar-nav a.ssc-active");
+        if (current) { openParents(current); }
+      }, 300);
+    });
+  } else if (/^\/(accounts|account-master)/.test(path)) {
+    var accounts = document.querySelector("#navbar-nav > li > a.dropdown-button");
+    if (accounts) { accounts.classList.add("ssc-parent"); }
+  }
+  /* app.js only collapses the menu on resize; do it on a tablet load too. */
+  window.addEventListener("load", function () {
+    if (window.innerWidth >= 768 && window.innerWidth <= 1025) {
+      document.documentElement.setAttribute("data-sidebar-size", "sm");
+    }
+  });
+}());
+</script>

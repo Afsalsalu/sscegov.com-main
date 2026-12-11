@@ -1,0 +1,42 @@
+{% load static %}
+{# Banner and tabs shared by the three profile pages. Pass active="overview|password|certificates". #}
+{% with c=user.centre %}
+<div class="pf-hero">
+  <svg class="pf-waves" viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M250 140 C380 130 440 60 560 55 C680 50 720 110 820 96 C900 84 940 40 1000 30 V140 Z" fill="#d3e5ff" opacity=".55"/>
+    <path d="M420 140 C520 140 600 96 700 104 C800 112 890 130 1000 84 V140 Z" fill="#c4dbff" opacity=".4"/>
+  </svg>
+  <svg class="pf-art" viewBox="0 0 232 128" aria-hidden="true">
+    <rect x="132" y="2" width="76" height="92" rx="5" fill="#f4f8ff" stroke="#a8c8ff" stroke-width="3"/>
+    <circle cx="150" cy="22" r="9" fill="#a8c8ff"/>
+    <path d="M165 18 H196 M165 27 H188 M144 42 H196 M144 53 H196 M144 64 H182" stroke="#a8c8ff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M54 40 L160 34 L150 106 H46 Z" fill="#1d4fc4"/>
+    <path d="M59 45 L154 40 L145 101 H52 Z" fill="#fff"/>
+    <text x="102" y="81" text-anchor="middle" font-size="28" font-weight="800" font-style="italic" fill="#1458e8">SSC</text>
+    <path d="M12 108 H150 L156 116 H14 Z" fill="#33558f"/>
+    <path d="M22 94 C10 86 8 74 11 66 C22 70 26 82 22 94 Z M24 94 C20 76 24 60 32 52 C39 68 36 84 24 94 Z" fill="#45a860"/>
+    <path d="M13 92 H34 L31 108 H16 Z" fill="#3b82f6"/>
+    <circle cx="200" cy="94" r="17" fill="none" stroke="#3b82f6" stroke-width="10" stroke-dasharray="8 5.3"/>
+    <circle cx="200" cy="94" r="11" fill="none" stroke="#3b82f6" stroke-width="9"/>
+  </svg>
+  <div class="pf-photo">
+    {% if c.photo %}<img src="{{ c.photo.url }}" alt="Profile photo">{% else %}<i data-lucide="user"></i>{% endif %}
+  </div>
+  <div class="pf-id">
+    <h1>{{ c.owner_centre|default:user.username }}{% if c.is_approved %}<i data-lucide="badge-check" aria-label="Verified"></i>{% endif %}</h1>
+    <div class="pf-meta">
+      <span><i data-lucide="user-circle"></i>Centre</span>
+      {% if c.state or c.district or c.taluk %}
+      <span><i data-lucide="map-pin"></i>{% if c.state %}{{ c.get_state_display }}{% endif %}{% if c.district %}, {{ c.district }}{% endif %}{% if c.taluk %}, {{ c.taluk }}{% endif %}</span>
+      {% endif %}
+    </div>
+    <p>SSC Centre ensures robust security with stringent password protocols, fostering a safe environment free from abuse and unauthorized access.</p>
+  </div>
+</div>
+<div class="pf-body">
+  <nav class="pf-tabs" aria-label="Profile sections">
+    <a href="{% url 'web:keraladistrict_profile' %}"{% if active == "overview" %} class="is-active" aria-current="page"{% endif %}><i data-lucide="layout-dashboard"></i>Overview</a>
+    {% if c %}<a href="{% url 'web:change_password' c.id %}"{% if active == "password" %} class="is-active" aria-current="page"{% endif %}><i data-lucide="lock"></i>Change Password</a>{% endif %}
+    <a href="{% url 'web:centre_certificate' %}"{% if active == "certificates" %} class="is-active" aria-current="page"{% endif %}><i data-lucide="award"></i>Certificates</a>
+  </nav>
+{% endwith %}

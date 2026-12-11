@@ -1,68 +1,69 @@
 {% extends "web/franchise/base.html" %}
-{% load static %}
+
+{% block head_extra %}
+{% include "web/franchise/services/_state_styles.html" %}
+{% endblock %}
+
 {% block content %}
+<div class="relative min-h-screen group-data-[sidebar-size=sm]:min-h-sm st-page">
+  <div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)]">
 
-<link rel="stylesheet" href="{% static 'web/css/non.css' %}" />
-     
-<div class="relative min-h-screen group-data-[sidebar-size=sm]:min-h-sm" style="background-color:aliceblue">
-    <div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)] pb-[calc(theme('spacing.header')_*_0.8)] px-4 group-data-[navbar=bordered]:pt-[calc(theme('spacing.header')_*_1.3)] group-data-[navbar=hidden]:pt-0 group-data-[layout=horizontal]:mx-auto group-data-[layout=horizontal]:max-w-screen-2xl group-data-[layout=horizontal]:px-0 group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:ltr:md:ml-auto group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:rtl:md:mr-auto group-data-[layout=horizontal]:md:pt-[calc(theme('spacing.header')_*_1.6)] group-data-[layout=horizontal]:px-3 group-data-[layout=horizontal]:group-data-[navbar=hidden]:pt-[calc(theme('spacing.header')_*_0.9)]">        
-        <div class="container-fluid group-data-[content=boxed]:max-w-boxed mx-auto" >
-            <h4 class="py-4"></h4>
-            <h2 class="mb-4">States</h2>
-            <input 
-            id="searchInput"  
-            style="width: 205px;"
-            type="text"
-            class="ltr:pl-8 rtl:pr-8 search form-input border-slate-200 dark:border-zink-500 focus:outline-none focus:border-custom-500 disabled:bg-slate-100 dark:disabled:bg-zink-600 disabled:border-slate-300 dark:disabled:border-zink-500 dark:disabled:text-zink-200 disabled:text-slate-500 dark:text-zink-100 dark:bg-zink-700 dark:focus:border-custom-800 placeholder:text-slate-400 dark:placeholder:text-zink-200"
-            placeholder="Search for state name..."
-            autocomplete="off"
-        />
-        <h4 class="py-1"></h4>
-            <div class="grid grid-cols-12 2xl:grid-cols-12 gap-x-5">
-                {% for state in states %}
-                <div class="col-span-12 card md:col-span-6 lg:col-span-3 2xl:col-span-2">
-                    <a href="{% url 'web:state_detail' slug=state.slug %}">
-                        <div  class="card service-category">
-                            <div class="card-body text-center">
-                                <div class="flex items-center justify-center mx-auto rounded-full size-14 bg-custom-100 text-custom-500 dark:bg-custom-500/20">
-                                    <img class"mb-3" style="width:115px;" src="{{ state.logo.url }}" alt="{{ state.state_name }} Logo">
-                                </div>
-                                <h5 class="title-5 py-3">{{ state.state_name }}</h5>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                {% endfor %}
-            </div>
-
-        </div>
+    <div class="st-hero">
+      <svg class="st-waves" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 160 C130 160 170 80 300 38 C400 6 500 0 600 0 V160 Z" fill="#d3e5ff" opacity=".6"/>
+        <path d="M110 160 C220 150 260 105 380 88 C470 75 540 60 600 38 V160 Z" fill="#c4dbff" opacity=".45"/>
+      </svg>
+      <!-- Simplified outline of India, drawn in longitude / (37 - latitude) -->
+      <svg class="st-map" viewBox="67.5 -0.5 30.5 30" aria-hidden="true">
+        <path fill="#f7faff" stroke="#a8c8ff" stroke-width=".3" stroke-linejoin="round"
+          d="M74.5 0 L77.8 1.5 L80.2 1.6 L79 4.5 L78.7 5.8 L81 6.8 L80.1 8.2 L81.5 8.8 L84 9.6 L86 10.4 L88.1 10.5 L88.1 9.2 L88.7 8.9 L88.9 10.2 L90 10.2 L92 10.1 L91.7 9.3 L94 7.8 L96.2 7.7 L97.4 8.8 L96 9.7 L95.2 10.4 L94.6 11.8 L93.4 13 L93 14.8 L92.3 13.5 L92 13.2 L91.2 13.1 L91.4 11.9 L90 11.8 L89.8 11.2 L88.8 10.8 L88.2 11.8 L88.9 12.7 L89 15.3 L87 15.5 L86.5 16.7 L85 17.6 L82.3 20.4 L80.3 21.6 L80.2 23.8 L79.8 26.5 L77.6 28.9 L76.5 28 L75.2 25 L74 21.5 L72.8 18.8 L72.6 16 L71 16.2 L70 16 L68.8 14.6 L68.2 13.4 L71 13 L69.7 11.3 L69.5 10 L70.5 9 L72 9 L73.3 7 L74.6 5.9 L74 4.5 L74.6 4.2 L73.8 3 L74.3 2.2 L72.5 1.2 Z"/>
+      </svg>
+      <div class="st-title"><i data-lucide="layers"></i><h1>States</h1></div>
+      <p>Browse and access services by state</p>
     </div>
+
+    <div class="st-body">
+      <div class="st-toolbar">
+        <div class="st-search">
+          <i data-lucide="search"></i>
+          <input id="searchInput" type="text" placeholder="Search for state name..." aria-label="Search for state name" autocomplete="off">
+        </div>
+        <span class="st-total">Total States: {{ states|length }}</span>
+      </div>
+
+      <div class="st-grid">
+        {% for state in states %}
+        <a class="st-card" href="{% url 'web:state_detail' slug=state.slug %}" data-name="{{ state.state_name }}" title="{{ state.state_name }}">
+          <svg viewBox="0 0 72 104" aria-hidden="true"><path d="M0 0 H72 C42 8 38 32 28 56 C20 78 8 84 0 104 Z" fill="#dbe9ff" opacity=".75"/></svg>
+          {% if state.logo %}<img class="st-thumb" src="{{ state.logo.url }}" alt="{{ state.state_name }} Logo">{% else %}<span class="st-thumb"></span>{% endif %}
+          <span class="st-name">{{ state.state_name }}</span>
+          <span class="st-foot">
+            <span class="st-count">{{ state.service_count }} Service{{ state.service_count|pluralize }}</span>
+            <span class="st-arrow"><i data-lucide="chevron-right"></i></span>
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      <div class="st-empty" id="stateEmpty"{% if states %} hidden{% endif %}>{% if states %}No states match your search.{% else %}No states are available yet.{% endif %}</div>
+    </div>
+  </div>
 </div>
 
-
-
-
 <script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const searchBar = document.getElementById("searchInput");  <!-- Fixed the id here -->
-        const serviceCards = document.querySelectorAll(".card");
+  document.addEventListener("DOMContentLoaded", function () {
+    const input = document.getElementById("searchInput");
+    const cards = document.querySelectorAll(".st-card");
+    const empty = document.getElementById("stateEmpty");
 
-        searchBar.addEventListener("input", function () {
-            const query = searchBar.value.toLowerCase().trim();
-            serviceCards.forEach(card => {
-                const serviceName = card.querySelector("h5").textContent.toLowerCase();
-                if (serviceName.includes(query)) {
-                    card.style.display = ""; // Show matching service
-                } else {
-                    card.style.display = "none"; // Hide non-matching service
-                }
-            });
-        });
+    input.addEventListener("input", function () {
+      const query = input.value.toLowerCase().trim();
+      let shown = 0;
+      cards.forEach(function (card) {
+        card.hidden = !card.dataset.name.toLowerCase().includes(query);
+        if (!card.hidden) shown++;
+      });
+      empty.hidden = shown > 0;
     });
+  });
 </script>
-
-
-
-
-
 {% endblock %}

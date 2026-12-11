@@ -1,0 +1,75 @@
+<style>
+/* Profile, password and certificate pages. */
+.pf-page { min-height: 100vh; background: #f2f7ff; color: #172b4d; }
+.pf-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; min-height: 182px; padding: 24px 260px 24px 36px; border-radius: 0 0 18px 18px; background: linear-gradient(90deg, #f3f8ff 0%, #e8f1ff 55%, #d8e8ff 100%); }
+.pf-hero > svg.pf-waves { position: absolute; inset: auto 0 0 0; width: 100%; height: 75%; }
+.pf-hero > svg.pf-art { position: absolute; right: 36px; bottom: 28px; width: 232px; height: 128px; }
+.pf-photo { position: relative; display: grid; place-items: center; flex: none; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; background: #dbe9ff; border: 3px solid #fff; color: #1458e8; }
+.pf-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pf-photo svg { width: 48px; height: 48px; }
+.pf-id { position: relative; min-width: 0; }
+.pf-id h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; color: #102b55; overflow-wrap: anywhere; }
+.pf-id h1 svg { flex: none; width: 24px; height: 24px; color: #fff; fill: #1d8cf0; }
+.pf-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 10px; font-size: 14px; color: #344a70; }
+.pf-meta span { display: inline-flex; align-items: center; gap: 7px; }
+.pf-meta svg { width: 16px; height: 16px; }
+.pf-id p { max-width: 560px; margin: 0; font-size: 13px; line-height: 1.7; color: #5b6b8a; }
+
+.pf-body { padding: 20px 24px 32px; }
+.pf-tabs { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; }
+.pf-tabs a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: none; min-width: 152px; height: 42px; padding: 0 20px; background: #fff; border: 1px solid #dce8fa; border-radius: 10px; font-size: 14px; font-weight: 600; color: #102b55; transition: background .15s, color .15s, border-color .15s; }
+.pf-tabs a:hover { border-color: #1458e8; color: #1458e8; }
+.pf-tabs a.is-active { background: #1458e8; border-color: #1458e8; color: #fff; }
+.pf-tabs svg { width: 17px; height: 17px; }
+
+.pf-card { min-width: 0; padding: 22px 20px; background: #fff; border: 1px solid #dce8fa; border-radius: 16px; box-shadow: 0 4px 14px rgba(16,43,85,.05); }
+.pf-card h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 18px; font-weight: 700; color: #102b55; }
+.pf-card h2 svg { width: 24px; height: 24px; color: #1458e8; }
+.pf-columns { display: grid; grid-template-columns: minmax(0, 1.73fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.pf-rows { margin: 0; padding: 0 16px; }
+.pf-row { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 6px 0; border-bottom: 1px solid #e8eff9; font-size: 14px; }
+.pf-row:last-child { border-bottom: 0; }
+.pf-row svg { flex: none; width: 17px; height: 17px; color: #5b6b8a; }
+.pf-row dt { flex: none; font-weight: 600; color: #102b55; }
+.pf-row dd { min-width: 0; margin: 0 0 0 auto; text-align: right; color: #44577c; overflow-wrap: anywhere; }
+.pf-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; background: #e8f1ff; color: #1458e8; font-size: 13px; font-weight: 600; text-transform: capitalize; }
+.pf-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pf-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 114px; padding: 14px 8px; border: 1px solid #dce8fa; border-radius: 14px; text-align: center; font-size: 14px; font-weight: 600; color: #102b55; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.pf-action:hover { transform: translateY(-3px); border-color: #a9c4f5; box-shadow: 0 10px 20px rgba(20,88,232,.13); color: #1458e8; }
+.pf-ico { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #eaf2ff; color: #1458e8; }
+.pf-ico svg { width: 24px; height: 24px; }
+
+.pf-form { max-width: 520px; }
+.pf-field { margin-bottom: 16px; }
+.pf-field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #102b55; }
+.pf-field input { width: 100%; height: 42px; padding: 0 12px; background: #fff; border: 1px solid #d3dff2; border-radius: 10px; outline: none; }
+.pf-field input:focus { border-color: #1458e8; box-shadow: 0 0 0 3px rgba(20,88,232,.14); }
+.pf-help { margin-top: 5px; font-size: 12px; color: #5b6b8a; }
+.pf-form ul.errorlist, .pf-error { margin-top: 5px; font-size: 13px; color: #c62828; }
+.pf-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 22px; border-radius: 10px; background: #1458e8; color: #fff; font-size: 14px; font-weight: 600; }
+.pf-button:hover { background: #0f48c4; color: #fff; }
+
+.pf-certs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 300px)); gap: 16px; }
+.pf-cert { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px; border: 1px solid #dce8fa; border-radius: 14px; text-align: center; }
+.pf-cert img { width: 84px; height: 84px; object-fit: contain; }
+.pf-cert strong { color: #102b55; }
+.pf-cert .pf-button { margin-top: auto; width: 100%; height: auto; min-height: 42px; padding: 8px 12px; }
+.pf-none { margin: 0; padding: 24px; border: 1px dashed #c5d6f3; border-radius: 14px; text-align: center; color: #5b6b8a; }
+
+@media (max-width: 1100px) {
+  .pf-columns { grid-template-columns: minmax(0, 1fr); }
+  .pf-hero { padding-right: 190px; gap: 18px; }
+  .pf-hero > svg.pf-art { right: 12px; width: 165px; height: 91px; }
+}
+@media (max-width: 640px) {
+  .pf-hero { flex-direction: column; text-align: center; padding: 20px 16px; gap: 12px; }
+  .pf-hero > svg.pf-art { display: none; }
+  .pf-id h1, .pf-meta { justify-content: center; }
+  .pf-body { padding: 16px 12px 24px; }
+  .pf-tabs { gap: 8px; }
+  .pf-tabs a { min-width: 0; padding: 0 14px; }
+  .pf-card { padding: 18px 14px; }
+  .pf-rows { padding: 0; }
+  .pf-row { flex-wrap: wrap; gap: 6px 10px; }
+}
+</style>

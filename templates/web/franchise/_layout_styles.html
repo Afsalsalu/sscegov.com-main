@@ -1,0 +1,70 @@
+<style>
+/* Shared franchise layout: every rule is scoped to body.cdx (centre accounts). */
+body.cdx { --b: #1457d9; --n: #14213d; --m: #64748b; --l: #e6ebf2; --t: #edf3ff; background: #f7f9fc; color: var(--n); }
+body.cdx header small, body.cdx .cdx-brand small, body.cdx .cdx-main small { display: block; font-size: 12px; color: var(--m); }
+
+/* Sidebar */
+body.cdx .app-menu.cos { background: #fff !important; border-right: 1px solid var(--l); }
+body.cdx .cdx-brand { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+body.cdx .cdx-brand img { width: 44px; }
+body.cdx .cdx-brand strong { display: block; font-size: 22px; line-height: 1; color: var(--b); letter-spacing: 1px; }
+body.cdx .cdx-brand small { font-size: 10px; }
+body.cdx #navbar-nav a { background: transparent !important; color: var(--n) !important; border-radius: 10px; transition: background .15s; }
+body.cdx #navbar-nav a span, body.cdx #navbar-nav a i, body.cdx #navbar-nav a svg { color: inherit !important; fill: none; }
+body.cdx #navbar-nav > li > a { padding-top: 11px; padding-bottom: 11px; font-weight: 500; }
+body.cdx #navbar-nav a:hover { background: var(--t) !important; color: var(--b) !important; }
+body.cdx #navbar-nav a.ssc-active { background: var(--b) !important; color: #fff !important; }
+body.cdx #navbar-nav .dropdown-content { background: #fff !important; color: var(--n) !important; }
+body.cdx #navbar-nav span[data-key="t-menu"] { color: var(--m) !important; }
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:wallet' %}"])::before,
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:download_form_list' %}"])::before,
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:keraladistrict_profile' %}"])::before {
+  display: block; margin: 10px 24px 4px; padding-top: 10px; border-top: 1px solid var(--l); font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--b); }
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:wallet' %}"])::before { content: "MONEY"; }
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:download_form_list' %}"])::before { content: "RESOURCES"; }
+html:not([data-sidebar-size="sm"]) body.cdx #navbar-nav > li:has(> a[href="{% url 'web:keraladistrict_profile' %}"])::before { content: "ACCOUNT"; }
+html[data-sidebar-size="sm"] body.cdx .cdx-brand span { display: none; }
+/* The shared layout reserves 1650px above the content when collapsed. */
+html[data-sidebar-size="sm"] body.cdx > div:first-child { min-height: 0; }
+html[data-sidebar-size="sm"] body.cdx .app-menu { bottom: auto; min-height: 100vh; }
+
+/* Header */
+body.cdx .cdx-welcome { margin-left: 12px; min-width: 0; }
+body.cdx .cdx-welcome strong { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.cdx .cdx-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; padding-left: 8px; }
+body.cdx .cdx-actions svg { width: 20px; height: 20px; }
+body.cdx .cdx-balance { display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: var(--t); border: 1px solid #d5e3ff; border-radius: 10px; white-space: nowrap; color: var(--b); }
+body.cdx .cdx-balance strong { display: block; color: var(--n); line-height: 1.2; }
+body.cdx .cdx-icon-btn { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--l); border-radius: 10px; color: var(--m); }
+body.cdx .cdx-profile { position: relative; }
+body.cdx .cdx-profile summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
+body.cdx .cdx-profile summary::-webkit-details-marker { display: none; }
+body.cdx .cdx-who { text-align: right; line-height: 1.3; }
+body.cdx .cdx-who strong { display: block; font-size: 13px; }
+body.cdx .cdx-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--t); color: var(--b); overflow: hidden; flex: none; }
+body.cdx .cdx-avatar img { width: 100%; height: 100%; object-fit: cover; }
+body.cdx .cdx-menu { position: absolute; right: 0; top: 48px; width: 190px; padding: 6px; background: #fff; border: 1px solid var(--l); border-radius: 10px; box-shadow: 0 12px 28px rgba(20,33,61,.14); z-index: 20; }
+body.cdx .cdx-menu a, body.cdx .cdx-menu button { display: block; width: 100%; padding: 8px 10px; text-align: left; border-radius: 6px; font-size: 14px; }
+body.cdx .cdx-menu a:hover, body.cdx .cdx-menu button:hover { background: var(--t); color: var(--b); }
+
+/* Page content sits beside the sidebar and never widens the page. */
+body.cdx .app-menu ~ * { min-width: 0; }
+body.cdx .card { border: 1px solid var(--l); border-radius: 12px; box-shadow: 0 1px 3px rgba(20,33,61,.05); }
+body.cdx #navbar-nav a.ssc-parent { color: var(--b) !important; background: var(--t) !important; }
+body.cdx #navbar-nav .dropdown-content a.ssc-active svg { color: inherit !important; }
+@media (max-width: 1199px) {
+  body.cdx .cdx-who { display: none; }
+}
+@media (max-width: 640px) {
+  body.cdx .cdx-welcome small, body.cdx .cdx-balance svg, body.cdx .cdx-balance small, body.cdx .cdx-icon-btn { display: none; }
+  body.cdx .cdx-welcome strong { font-size: 13px; }
+  body.cdx .cdx-actions { gap: 8px; }
+  body.cdx .cdx-balance { padding: 6px 8px; font-size: 13px; }
+}
+@media (max-width: 1025px) {
+  body.cdx input, body.cdx select, body.cdx textarea, body.cdx img, body.cdx iframe { max-width: 100%; }
+  body.cdx table, body.cdx .grid-container { display: block; max-width: 100%; overflow-x: auto; }
+  body.cdx .grid-container { display: grid; }
+  body.cdx .card-body div { max-width: 100%; min-width: 0; }
+}
+</style>
