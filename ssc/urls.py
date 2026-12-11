@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include   
 from django.conf import settings
 from django.conf.urls.static import static
+from web import views as web_views
 
 from django.http import HttpResponse   # 👈 add this import
 
@@ -34,6 +35,7 @@ urlpatterns = [
     path("", include("web.urls")),
     path("exam/", include("exam.urls")),
     path("accounts/", include("registration.backends.simple.urls")),
+    path("captcha/refresh/", web_views.login_captcha_refresh, name="captcha-refresh"),
     path("captcha/", include("captcha.urls")),
     path("api/integrations/", include("integrations.urls")),
 

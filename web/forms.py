@@ -1,6 +1,6 @@
 import re
 
-from captcha.fields import CaptchaField
+from captcha.fields import CaptchaField, CaptchaTextInput
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import \
@@ -59,10 +59,43 @@ class CustomPasswordChangeForm(DjangoPasswordChangeForm):
         return cleaned_data
 
 
+class LoginCaptchaTextInput(CaptchaTextInput):
+    template_name = "web/widgets/login_captcha.html"
+
+
 class LoginForm(forms.Form):
-    username = forms.CharField(max_length=255)
-    password = forms.CharField(widget=forms.PasswordInput)
-    captcha = CaptchaField()
+    username = forms.CharField(
+        max_length=255,
+        label=_("Username"),
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": _("Enter your username"),
+                "autocomplete": "username",
+                "class": "ssc-input",
+            }
+        ),
+    )
+    password = forms.CharField(
+        label=_("Password"),
+        widget=forms.PasswordInput(
+            attrs={
+                "placeholder": _("Enter your password"),
+                "autocomplete": "current-password",
+                "class": "ssc-input",
+            }
+        ),
+    )
+
+    captcha = CaptchaField(
+        label=_("Enter the CAPTCHA"),
+        widget=LoginCaptchaTextInput(
+            attrs={
+                "placeholder": _("Enter CAPTCHA"),
+                "autocomplete": "off",
+                "class": "ssc-input",
+            }
+        ),
+    )
 
 
 class CustomPasswordResetForm(PasswordResetForm):

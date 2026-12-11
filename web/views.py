@@ -55,10 +55,13 @@ from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.views.decorators.http import require_GET
 # CRUD operations
 from django.views.generic import (CreateView, DeleteView, DetailView, ListView,
                                   TemplateView, UpdateView)
 from django_ratelimit.decorators import ratelimit
+from captcha.models import CaptchaStore
+from captcha.views import captcha_refresh as captcha_package_refresh
 from sib_api_v3_sdk.rest import ApiException
 
 # forms
@@ -140,6 +143,24 @@ def get_client_ip(request):
     else:
         ip = request.META.get('REMOTE_ADDR')
     return ip
+
+
+@require_GET
+@ratelimit(key="ip", rate="20/m", method="GET", block=True)
+def login_captcha_refresh(request):
+    """Use django-simple-captcha's JSON refresh and retire the displayed key."""
+    current_key = request.GET.get("key", "").strip()
+    response = captcha_package_refresh(request)
+
+    if current_key and response.status_code == 200:
+        payload = json.loads(response.content)
+        if payload.get("key") and payload["key"] != current_key:
+            CaptchaStore.objects.filter(hashkey=current_key).delete()
+
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
 
 @ratelimit(key="ip", rate="5/m", method="ALL", block=True)
 def login_view(request):
