@@ -9,14 +9,16 @@
     {% include "web/franchise/_profile_top.html" with active="certificates" %}
     <section class="pf-card">
       <h2><i data-lucide="award"></i>Certificates</h2>
-      {% if centreusers.is_olduser %}
+      {% if centreusers.is_olduser or centreusers.certificate_paid %}
       <div class="pf-certs">
+        {% if centreusers.is_olduser %}
         <div class="pf-cert">
           <img src="{% static 'web/images/logo0.png' %}" alt="">
           <strong>TEC Certificate</strong>
           <span>{{ centreusers.owner_centre }}</span>
           <a class="pf-button" href="{% url 'web:tec_certificate' %}" target="_blank">Download TEC Certificate</a>
         </div>
+        {% endif %}
         {% if centreusers.certificate_paid %}
         <div class="pf-cert">
           <img src="{% static 'web/images/log0.png' %}" alt="">
@@ -26,8 +28,14 @@
         </div>
         {% endif %}
       </div>
-      {% else %}
+      {% elif not certificate_fee %}
       <p class="pf-none">No records found</p>
+      {% endif %}
+      {% if certificate_fee %}
+      <div class="pf-none" style="margin-top: 14px;">
+        <p>Main Certificate: payment pending.</p>
+        {% include "web/_certificate_pay.html" %}
+      </div>
       {% endif %}
     </section>
     </div>{# .pf-body, opened in _profile_top.html #}

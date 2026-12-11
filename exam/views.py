@@ -5,6 +5,14 @@ import string
 import uuid
 from datetime import date
 
+import logging
+
+from django.contrib.auth.decorators import login_required
+from django.urls import reverse_lazy
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from web.certificate_payments import certificate_fee, confirm_payment, payment_response
 import pdfkit
 # Third-party imports for payment integration and email handling
 import razorpay
@@ -510,19 +518,6 @@ def admin_dashboard(request):
     else:
         certificate_status = "Exam not attempted. Please complete the assessment to take the exam."
 
-    if not profile.certificate_paid:  
-        client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-        payment_data = {
-            "amount": 100,  # Amount in paise (?500)
-            "currency": "INR",
-            "receipt": f"order_rcpt_{user.id}",
-            "payment_capture": "1"
-        }
-        order = client.order.create(data=payment_data)
-        order_id = order["id"]
-    else:
-        order_id = None
-
     context = {
         "profile": profile,
         "progress": progress,
@@ -530,8 +525,7 @@ def admin_dashboard(request):
         "tec_certificate_status": tec_certificate_status,
         "payment_button": payment_button,
         "razorpay_key_id": settings.RAZORPAY_KEY_ID,
-        "razorpay_order_id": order_id,
-        "amount": 100,
+        "certificate_fee": certificate_fee() / 100 if certificate_fee() else None,
     }
 
     return render(request, "web/exam/dashboard.html", context)
@@ -1007,35 +1001,15 @@ def save_video(request):
 from .models.user_registration import Certificate
 from datetime import datetime
 
+@login_required(login_url=reverse_lazy("exam:entrepreneur_userlogin"))
+@require_POST
 def certificate_payment(request):
-    if request.method == "POST":
-        try:
-            payment_id = request.POST.get("razorpay_payment_id")
-            order_id = request.POST.get("razorpay_order_id")
-            signature = request.POST.get("razorpay_signature")
-
-            client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-
-            # Verify payment signature
-            client.utility.verify_payment_signature({
-                "razorpay_order_id": order_id,
-                "razorpay_payment_id": payment_id,
-                "razorpay_signature": signature
-            })
-
-            # Update user profile
-            profile = TemporaryUser.objects.get(user=request.user)
-            profile.certificate_paid = True
-            profile.save()
-
-            # Create certificate entry
-            Certificate.objects.create(user=profile, is_paid=True, time=datetime.today().date())
-
-            return JsonResponse({"status": "success", "message": "Payment successful!"})
-
-        except razorpay.errors.SignatureVerificationError:
-            return JsonResponse({"status": "error", "message": "Payment verification failed!"})
-    return JsonResponse({"status": "error", "message": "Invalid request!"})
+    return payment_response(confirm_payment(
+        request.user,
+        request.POST.get("razorpay_order_id"),
+        request.POST.get("razorpay_payment_id"),
+        request.POST.get("razorpay_signature"),
+    ))
 
 
 # @login_required
@@ -1562,9 +1536,10 @@ def haversine(lat1, lon1, lat2, lon2):
 
 
 
+@login_required(login_url=reverse_lazy("exam:entrepreneur_userlogin"))
 def certificate_view(request):
-    current_user = TemporaryUser.objects.get(user=request.user)
-    tec_user = MainExamRegistration.objects.get(user=request.user)
+    current_user = get_object_or_404(TemporaryUser, user=request.user)
+    tec_user = get_object_or_404(MainExamRegistration, user=request.user)
     return render(request, 'web/exam/certificate_pdf.html', {'current_user': current_user, 'tec_user': tec_user})
 
 def certificate_download(request):
@@ -1686,10 +1661,16 @@ def generate_main_username():
 
 from datetime import datetime
 from .models.user_registration import Certificate
+@login_required(login_url=reverse_lazy("exam:entrepreneur_userlogin"))
 def main_certificate(request):
-    temp_user = TemporaryUser.objects.get(user=request.user)
-    current_user = Certificate.objects.get(user=temp_user)
-    date = current_user.time.date()
+    temp_user = get_object_or_404(TemporaryUser, user=request.user)
+    if not temp_user.certificate_paid:
+        messages.error(request, "Payment pending: the certificate is available after a verified payment.")
+        return redirect("exam:dashboard")
+    current_user = Certificate.objects.filter(user=temp_user).order_by("pk").first()
+    if not current_user:
+        current_user = Certificate.objects.create(user=temp_user, is_paid=True, time=timezone.now())
+    date = (current_user.time or timezone.now()).date()
     return render(request, 'web/exam/main_certificate.html', {'current_user': current_user, 'date': date})
 
 

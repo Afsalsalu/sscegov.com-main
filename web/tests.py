@@ -332,3 +332,265 @@ class FranchiseLayoutTests(TestCase):
         self.assertNotIn('class="cdx-actions"', html)
         self.assertNotIn("body.cdx", html)
         self.assertEqual(html.count('id="logout-form"'), 1)
+
+
+import hashlib
+import hmac as hmac_lib
+import json as json_lib
+import re as re_lib
+import tempfile
+from unittest import mock
+
+import razorpay
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from exam.models import MainExamProgress
+from exam.models.user_registration import Certificate, TemporaryUser
+from web.models import (AddState, CentreUserAccount, CertificateOrder,
+                        CertificatePayment, DownloadForm)
+
+
+User = get_user_model()
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class PublicDownloadTests(TestCase):
+    def setUp(self):
+        self.live = DownloadForm.objects.create(title="Open form", pdf=SimpleUploadedFile("open.pdf", b"%PDF-open"))
+        self.hidden = DownloadForm.objects.create(
+            title="Hidden form", pdf=SimpleUploadedFile("hidden.pdf", b"%PDF-hidden"), is_active=False)
+
+    def url(self, form):
+        return reverse("web:download_file", args=[form.pk])
+
+    def test_anonymous_can_list_and_download_published_forms(self):
+        page = self.client.get(reverse("web:download_form_list"))
+        self.assertTemplateUsed(page, "web/home/download_forms.html")
+        self.assertContains(page, "Open form")
+        self.assertNotContains(page, "Hidden form")
+        response = self.client.get(self.url(self.live))
+        self.assertEqual(b"".join(response.streaming_content), b"%PDF-open")
+        self.assertIn("attachment", response["Content-Disposition"])
+
+    def test_unpublished_or_missing_files_are_not_served_anonymously(self):
+        self.assertEqual(self.client.get(self.url(self.hidden)).status_code, 404)
+        self.assertEqual(self.client.get(reverse("web:download_file", args=[999999])).status_code, 404)
+        self.live.pdf.storage.delete(self.live.pdf.name)
+        self.assertEqual(self.client.get(self.url(self.live)).status_code, 404)
+
+    def test_centre_keeps_dashboard_page_and_sees_every_form(self):
+        user = User.objects.create_user(username="dl.centre", password="x", usertype="centre")
+        self.client.force_login(user)
+        page = self.client.get(reverse("web:download_form_list"))
+        self.assertTemplateUsed(page, "web/franchise/download_form_list.html")
+        self.assertContains(page, "Hidden form")
+        self.assertEqual(self.client.get(self.url(self.hidden)).status_code, 200)
+
+    def test_anonymous_cannot_post_to_the_list(self):
+        self.assertEqual(self.client.post(reverse("web:download_form_list")).status_code, 405)
+
+
+def make_centre(username, mobile, **extra):
+    user = User.objects.create_user(username=username, password="x", usertype="centre")
+    centre = CentreUserAccount.objects.create(
+        user=user, username=username, owner_centre=f"Owner {username}", mobile=mobile,
+        aadhaar_number=mobile * 100, email=f"{username}@example.com", centre_phone_number=mobile,
+        state="kerala", **extra)
+    return user, centre
+
+
+@override_settings(RAZORPAY_KEY_ID="rzp_test_key", RAZORPAY_KEY_SECRET="test-secret",
+                   RAZORPAY_WEBHOOK_SECRET="hook-secret", CERTIFICATE_FEE_PAISE=37500)
+class CertificateSecurityTests(TestCase):
+    def setUp(self):
+        self.user, self.centre = make_centre("pay.one", 9000000001)
+        self.other, self.other_centre = make_centre("pay.two", 9000000002)
+        self.api = razorpay.Client(auth=("rzp_test_key", "test-secret"))
+        self.api.order = mock.Mock()
+        self.api.payment = mock.Mock()
+        self.api.order.create.return_value = {"id": "order_1"}
+        patcher = mock.patch("web.certificate_payments.razorpay_client", return_value=self.api)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    # helpers
+    def order(self):
+        self.client.force_login(self.user)
+        return self.client.post(reverse("web:certificate_payment_order"))
+
+    def payment(self, **changes):
+        data = {"id": "pay_1", "order_id": "order_1", "amount": 37500, "currency": "INR", "status": "captured"}
+        data.update(changes)
+        self.api.payment.fetch.return_value = data
+        return data
+
+    def confirm(self, order_id="order_1", payment_id="pay_1", signature=None):
+        if signature is None:
+            signature = hmac_lib.new(b"test-secret", f"{order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
+        return self.client.post(
+            reverse("web:centre_certificate_payment"),
+            json_lib.dumps({"razorpay_order_id": order_id, "razorpay_payment_id": payment_id,
+                            "razorpay_signature": signature}),
+            content_type="application/json")
+
+    def assert_unpaid(self):
+        self.centre.refresh_from_db()
+        self.assertFalse(self.centre.certificate_paid)
+        self.assertEqual(CertificatePayment.objects.count(), 0)
+
+    # access
+    def test_anonymous_is_sent_to_login(self):
+        names = ["web:main_certificate", "web:centre_certificate", "web:tec_certificate",
+                 "web:centre_certificate_view", "web:centre_certificate_download",
+                 "web:certificate_payment_order", "web:centre_certificate_payment", "web:payment_success",
+                 "exam:main_certificate", "exam:certificate_view", "exam:certificate_payment"]
+        for name in names:
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 302, name)
+            self.assertIn("login", response["Location"], name)
+
+    def test_unpaid_cannot_view_or_generate(self):
+        self.client.force_login(self.user)
+        with mock.patch("web.views.pdfkit.from_string") as render_pdf:
+            for name in ["web:main_certificate", "web:centre_certificate_view", "web:centre_certificate_download"]:
+                self.assertRedirects(self.client.get(reverse(name)), reverse("web:centre_certificate"),
+                                     fetch_redirect_response=False)
+            render_pdf.assert_not_called()
+        self.assertContains(self.client.get(reverse("web:centre_certificate")), "Payment pending")
+
+    def test_each_user_only_ever_gets_their_own_certificate(self):
+        self.other_centre.certificate_paid = True
+        self.other_centre.save()
+        self.client.force_login(self.user)
+        url = reverse("web:main_certificate") + f"?id={self.other_centre.pk}"
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.other)
+        self.assertContains(self.client.get(reverse("web:main_certificate")), "Owner pay.two")
+
+    # order
+    def test_order_is_stored_once_with_the_configured_fee(self):
+        first, second = self.order().json(), self.order().json()
+        self.assertEqual(first, second)
+        self.assertEqual(self.api.order.create.call_count, 1)
+        order = CertificateOrder.objects.get()
+        self.assertEqual((order.user, order.amount, order.currency), (self.user, 37500, "INR"))
+
+    @override_settings(CERTIFICATE_FEE_PAISE=None)
+    def test_no_fee_configured_means_no_online_payment(self):
+        with mock.patch.dict("os.environ", {"CERTIFICATE_FEE_PAISE": ""}):
+            self.assertEqual(self.order().status_code, 400)
+        self.api.order.create.assert_not_called()
+
+    def test_exam_candidate_can_only_order_after_passing(self):
+        user = User.objects.create_user(username="candidate", password="x")
+        TemporaryUser.objects.create(user=user, name="C", mobile="9000000009", email="c@example.com",
+                                     aadhaar_number="999999999999")
+        self.client.force_login(user)
+        self.assertEqual(self.client.post(reverse("web:certificate_payment_order")).status_code, 400)
+        MainExamProgress.objects.create(user=user, status="Passed")
+        self.assertEqual(self.client.post(reverse("web:certificate_payment_order")).status_code, 200)
+
+    # verification
+    def test_invalid_signature_is_rejected(self):
+        self.order()
+        self.payment()
+        self.assertEqual(self.confirm(signature="0" * 64).status_code, 400)
+        self.api.payment.fetch.assert_not_called()
+        self.assert_unpaid()
+
+    def test_unknown_or_another_users_order_is_rejected(self):
+        self.order()
+        self.payment(order_id="order_x")
+        self.assertEqual(self.confirm(order_id="order_x").status_code, 400)
+        self.payment()
+        self.client.force_login(self.other)
+        self.assertEqual(self.confirm().status_code, 400)
+        self.assert_unpaid()
+
+    def test_payment_for_a_different_order_amount_or_currency_is_rejected(self):
+        self.order()
+        for change in [{"order_id": "order_9"}, {"amount": 100}, {"currency": "USD"}]:
+            self.payment(**change)
+            self.assertEqual(self.confirm().status_code, 400, change)
+        self.assert_unpaid()
+
+    def test_pending_or_failed_payment_does_not_unlock(self):
+        self.order()
+        for status, expected in [("created", "pending"), ("authorized", "pending"), ("failed", "failed")]:
+            self.payment(status=status)
+            self.assertEqual(self.confirm().json()["status"], expected)
+        self.api.payment.fetch.side_effect = ConnectionError
+        self.assertEqual(self.confirm().json()["status"], "pending")
+        self.assert_unpaid()
+
+    def test_verified_payment_unlocks_once(self):
+        self.order()
+        self.payment()
+        self.assertTrue(self.confirm().json()["success"])
+        self.assertTrue(self.confirm().json()["success"])
+        self.centre.refresh_from_db()
+        self.assertTrue(self.centre.certificate_paid)
+        self.assertEqual(CertificatePayment.objects.get().amount, 375)
+        self.assertContains(self.client.get(reverse("web:main_certificate")), "Owner pay.one")
+
+    def test_exam_certificate_needs_payment_and_is_created_once(self):
+        candidate = TemporaryUser.objects.create(user=self.user, name="C", mobile="9000000009",
+                                                 email="c@example.com", aadhaar_number="999999999999")
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get(reverse("exam:main_certificate")), reverse("exam:dashboard"),
+                             fetch_redirect_response=False)
+        self.order()
+        self.payment()
+        self.confirm()
+        self.confirm()
+        self.assertEqual(Certificate.objects.filter(user=candidate).count(), 1)
+        self.assertEqual(self.client.get(reverse("exam:main_certificate")).status_code, 200)
+
+    # webhook
+    def hook(self, payment, signature=None):
+        body = json_lib.dumps({"event": "payment.captured", "payload": {"payment": {"entity": payment}}})
+        if signature is None:
+            signature = hmac_lib.new(b"hook-secret", body.encode(), hashlib.sha256).hexdigest()
+        self.client.logout()
+        return self.client.post(reverse("web:razorpay_webhook"), body, content_type="application/json",
+                                HTTP_X_RAZORPAY_SIGNATURE=signature)
+
+    def test_webhook_checks_signature_and_amount(self):
+        self.order()
+        self.assertEqual(self.hook(self.payment(), signature="bad").status_code, 400)
+        self.assertEqual(self.hook(self.payment(amount=100)).status_code, 200)
+        self.assert_unpaid()
+
+    def test_replayed_webhook_and_callback_process_once(self):
+        self.order()
+        data = self.payment()
+        self.assertEqual(self.hook(data).status_code, 200)
+        self.assertEqual(self.hook(data).status_code, 200)
+        self.client.force_login(self.user)
+        self.assertTrue(self.confirm().json()["success"])
+        self.assertEqual(CertificatePayment.objects.count(), 1)
+
+    def test_secret_never_reaches_the_page(self):
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("web:centre_certificate"))
+        self.assertContains(page, "certificate-pay")
+        self.assertNotContains(page, "test-secret")
+        self.assertNotContains(page, "hook-secret")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class IndiaMapTests(TestCase):
+    # LGD codes of the 28 states and 8 union territories
+    CODES = set(range(1, 25)) | {27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38}
+
+    def test_every_state_and_union_territory_is_drawn_and_cards_still_link(self):
+        user = User.objects.create_user(username="map.centre", password="x", usertype="centre")
+        state = AddState.objects.create(state_name="Kerala", logo=SimpleUploadedFile("k.png", b"x"))
+        self.client.force_login(user)
+        response = self.client.get(reverse("web:state_list"))
+        html = response.content.decode()
+        self.assertEqual({int(code) for code in re_lib.findall(r'data-lgd="(\d+)"', html)}, self.CODES)
+        self.assertContains(response, reverse("web:state_detail", args=[state.slug]))

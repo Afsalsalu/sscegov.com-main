@@ -456,6 +456,21 @@ class CertificatePayment(models.Model):
         return f"{self.user_registration.name} - {self.amount} - {self.status}"
 
 
+class CertificateOrder(models.Model):
+    """A Razorpay order raised for one user's certificate."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="certificate_orders")
+    order_id = models.CharField(max_length=64, unique=True)
+    amount = models.PositiveIntegerField(help_text="Amount in paise")
+    currency = models.CharField(max_length=3, default="INR")
+    payment_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.order_id
+
+
 class KeralaSubCentre(models.Model):
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name="Subcentre", null=True

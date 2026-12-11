@@ -201,6 +201,7 @@
                         <h4 class="mb-3">For General queries - Click Here</h4>
                       </div>
                       <div class="card-body">
+                        {% for message in messages %}<div class="alert alert-warning">{{ message }}</div>{% endfor %}
                         <div class="table-responsive custom-scrollbar">
                           <table class="table">
                             <thead>
@@ -234,6 +235,7 @@
                                                       </a>
                                                     {% else %}
                                                       <p>You have successfully passed the SSC Main Exam! Your certificate will be available for download within 15 days.</p>
+                                                      {% if certificate_fee and forloop.first %}{% include "web/_certificate_pay.html" %}{% endif %}
                                                     {% endif %}
                                                 {% endif %}
                                             {% elif entry.status == 'Failed Attempt 1' %}
@@ -270,52 +272,4 @@
       <span class="tooltip-text">Complaints</span>
   </a>
 </div><!-- footer start-->
-<!-- Razorpay Payment Script -->
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-
-<script>
-        document.getElementById("pay-for-certificate").onclick = function () {
-            var options = {
-                key: "{{ razorpay_key_id }}",
-                amount: "{{ amount }}", // Amount in paise
-                currency: "INR",
-                name: "Your Website",
-                description: "Certificate Payment",
-                order_id: "{{ razorpay_order_id }}",
-                handler: function (response) {
-                    fetch("{% url 'exam:certificate_payment' %}", {
-                        method: "POST",
-                        headers: {
-                            "X-CSRFToken": "{{ csrf_token }}",
-                            "Content-Type": "application/x-www-form-urlencoded"
-                        },
-                        body: new URLSearchParams({
-                            razorpay_payment_id: response.razorpay_payment_id,
-                            razorpay_order_id: response.razorpay_order_id,
-                            razorpay_signature: response.razorpay_signature
-                        })
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.status === "success") {
-                            alert("Payment Successful! You can now download your certificate.");
-                            window.location.reload();
-                        } else {
-                            alert("Payment Failed! Please try again.");
-                        }
-                    })
-                    .catch(error => console.error("Error:", error));
-                },
-                prefill: {
-                    name: "{{ profile.user.name }}",
-                    email: "{{ profile.user.email }}"
-                },
-                theme: {
-                    color: "#3399cc"
-                }
-            };
-            var rzp = new Razorpay(options);
-            rzp.open();
-        };
-</script>
 {% endblock %}

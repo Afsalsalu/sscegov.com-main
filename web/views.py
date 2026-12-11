@@ -17,7 +17,16 @@ from django.core import serializers
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import FileResponse, HttpResponse, HttpResponseRedirect, JsonResponse
+import json
+import logging
+
+from django.contrib.auth.decorators import login_required
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST
+
+from .certificate_payments import (FAILED, certificate_fee, confirm_payment,
+                                   get_or_create_order, payment_response)
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -2553,32 +2562,38 @@ class CenterAddWalletView(KeralaRequiredMixin, TemplateView):
     template_name = "web/franchise/wallet/add_wallet.html"
 
 
-class DownloadFormListView(KeralaRequiredMixin, ListView):
+class DownloadFormListView(ListView):
+    """Public. Centres see it inside their dashboard, everyone else on a plain page."""
+
     model = DownloadForm
-    template_name = "web/franchise/download_form_list.html"
     context_object_name = "download_forms"
 
-    def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
+    def _is_centre(self):
+        return getattr(self.request.user, "usertype", None) == "centre"
 
-        uploaded_file = request.FILES.get("pdf")
-        if uploaded_file:
-            DownloadForm.objects.create(title="Uploaded File", pdf=uploaded_file)
-            messages.success(request, "File uploaded successfully!")
-        else:
-            messages.error(request, "No file uploaded!")
+    def get_template_names(self):
+        if self._is_centre():
+            return ["web/franchise/download_form_list.html"]
+        return ["web/home/download_forms.html"]
 
-        return response
+    def get_queryset(self):
+        forms = DownloadForm.objects.all()
+        return forms if self._is_centre() else forms.filter(is_active=True)
 
 
 class DownloadFileView(View):
+    """Public download of a published form. Only DownloadForm files are served."""
+
     def get(self, request, *args, **kwargs):
+        forms = DownloadForm.objects.all()
+        if not request.user.is_authenticated:
+            forms = forms.filter(is_active=True)
+        download_form = get_object_or_404(forms, pk=kwargs["pk"])
         try:
-            download_form = DownloadForm.objects.get(pk=kwargs["pk"])
-            file_path = download_form.pdf.path
-            return FileResponse(open(file_path, "rb"), as_attachment=True)
-        except DownloadForm.DoesNotExist:
-            pass
+            handle = open(download_form.pdf.path, "rb")
+        except (OSError, ValueError):
+            raise Http404("This file is not available.")
+        return FileResponse(handle, as_attachment=True)
 
 
 class SoftwareView(KeralaRequiredMixin, TemplateView):
@@ -2723,47 +2738,36 @@ class DistrictProfileView(KeralaRequiredMixin, TemplateView):
         return context
 
 
-@login_required
-@csrf_exempt
+@login_required(login_url=reverse_lazy("web:login_view"))
+@require_POST
 def centre_certificate_payment(request):
-    # Process only POST requests
-    if request.method == "POST":
-        # Parse JSON data from the request body
+    try:
         data = json.loads(request.body)
-        payment_id = data.get("razorpay_payment_id")
-        provider_order_id = data.get("provider_order_id")
-        signature_id = data.get("signature_id")
-
-        # Optional: Verify payment with Razorpay or other verification services
-        # (Implementation depends on specific verification needs)
-
-        # Retrieve the user registration profile
-        profile = CentreUserAccount.objects.get(user=request.user)
-        # Mark the certificate as paid
-        profile.certificate_paid = True
-        profile.save()
-
-        # Record the payment details in the Payment model
-        CertificatePayment.objects.create(
-            user_registration=profile,
-            amount=2.0,  # Amount in INR
-            status=PaymentStatus.COMPLETED,
-            provider_order_id=provider_order_id,
-            payment_id=payment_id,
-            signature_id=signature_id,
-            is_certificate_payment=True,
-        )
-
-        # Return a JSON response indicating success
-        return JsonResponse({"success": True})
-
-    # Return a JSON response indicating failure for non-POST requests
-    return JsonResponse({"success": False})
+    except ValueError:
+        return payment_response(FAILED)
+    return payment_response(confirm_payment(
+        request.user,
+        data.get("razorpay_order_id") or data.get("provider_order_id"),
+        data.get("razorpay_payment_id"),
+        data.get("razorpay_signature") or data.get("signature_id"),
+    ))
 
 
+def paid_centre_or_redirect(request):
+    """The signed-in centre, or a redirect when its certificate is not paid for."""
+    centre = get_object_or_404(CentreUserAccount, user=request.user)
+    if not centre.certificate_paid:
+        messages.error(request, "Payment pending: the certificate is available after a verified payment.")
+        return None, redirect("web:centre_certificate")
+    return centre, None
+
+
+@method_decorator(login_required(login_url=reverse_lazy("web:login_view")), name="dispatch")
 class CentreCertificateView(View):
     def get(self, request, *args, **kwargs):
-        user_registration = get_object_or_404(CentreUserAccount, user=request.user)
+        user_registration, denied = paid_centre_or_redirect(request)
+        if denied:
+            return denied
 
         # Use Django's static file handling to get the image URL
         image_url = request.build_absolute_uri(static("web/images/ssc-certificate.jpg"))
@@ -2962,13 +2966,18 @@ def admin_complaints(request):
     return render(request, 'web/admin_panel/home/admin_complaints.html', context)
 
 
+@login_required(login_url=reverse_lazy("web:login_view"))
 def centre_certificate(request):
     centreusers = get_object_or_404(CentreUserAccount, user=request.user)
-    return render(request, 'web/franchise/centre_certificate.html', {'centreusers': centreusers})
+    context = {'centreusers': centreusers, 'razorpay_key_id': settings.RAZORPAY_KEY_ID}
+    fee = certificate_fee()
+    if fee and not centreusers.certificate_paid:
+        context['certificate_fee'] = fee / 100
+    return render(request, 'web/franchise/centre_certificate.html', context)
 
+@login_required(login_url=reverse_lazy("web:login_view"))
 def tec_certificate(request):
-    user = request.user
-    current_user = CentreUserAccount.objects.get(user=user)
+    current_user = get_object_or_404(CentreUserAccount, user=request.user)
     return render(request, 'web/franchise/tec_certificate.html', {'current_user': current_user})
 
 
@@ -2976,65 +2985,39 @@ def tec_certificate(request):
 import razorpay
 from razorpay import Client
 
+@login_required(login_url=reverse_lazy("web:login_view"))
+@require_POST
 def certificate_payment_order(request):
-    razorpay_client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-    if request.method == 'POST':
-        amount = 100  
-        currency = 'INR'
-        order_data = {
-            'amount': amount,
-            'currency': currency,
-            'payment_capture': 1,
-        }
-        
-        # Create Razorpay order
-        order = razorpay_client.order.create(data=order_data)
-        razorpay_order_id = order['id']
-        print("order id is: ", razorpay_order_id)
-        
-        # Send the Razorpay order ID to the frontend
-        return JsonResponse({
-            'razorpay_order_id': razorpay_order_id,
-            'amount': amount
-        })
-    
+    try:
+        order = get_or_create_order(request.user)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not create a certificate order")
+        return JsonResponse({"message": "Payment could not be started. Please try again."}, status=502)
+    if not order:
+        return JsonResponse({"message": "No certificate payment is due or online payment is unavailable."}, status=400)
+    return JsonResponse({"razorpay_order_id": order.order_id, "amount": order.amount, "currency": order.currency})
 
-import json
-from exam.models.user_registration import TemporaryUser
+
+@login_required(login_url=reverse_lazy("web:login_view"))
+@require_POST
 def payment_success(request):
-    if request.method == "POST":
+    try:
         data = json.loads(request.body)
-        payment_id = data.get('payment_id')
-        razorpay_order_id = data.get('razorpay_order_id')
-
-        razorpay_client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-        
-        # Verify the payment
-        try:
-            payment = razorpay_client.payment.fetch(payment_id)
-            if payment['status'] == 'captured':
-                user = request.user
-                temp_user = TemporaryUser.objects.filter(user=user).first()
-                temp_user.certificate_paid = True
-                temp_user.save()
-
-                try:
-                    centre_user = CentreUserAccount.objects.filter(user=user).first()
-                    centre_user.certificate_paid = True
-                    centre_user.save()
-                except Exception as e:
-                    messages.error(request, f"error: {e}")
-                return JsonResponse({"success": True, "message": "Payment Successful", "redirect_url": "/franchise-dashboard/profile/"})
-            else:
-                return JsonResponse({"success": False, "message": "Payment Failed"})
-        except razorpay.errors.SignatureVerificationError:
-            return JsonResponse({"success": False, "message": "Signature Verification Failed"})
-    return JsonResponse({"success": False, "message": "Invalid request"})
+    except ValueError:
+        return payment_response(FAILED)
+    return payment_response(confirm_payment(
+        request.user,
+        data.get("razorpay_order_id"),
+        data.get("razorpay_payment_id") or data.get("payment_id"),
+        data.get("razorpay_signature"),
+    ))
 
 
+@login_required(login_url=reverse_lazy("web:login_view"))
 def main_certificate(request):
-    user = request.user
-    current_user = CentreUserAccount.objects.get(user=user)
+    current_user, denied = paid_centre_or_redirect(request)
+    if denied:
+        return denied
     return render(request, 'web/franchise/main_certificate.html', {'current_user': current_user})
 
 

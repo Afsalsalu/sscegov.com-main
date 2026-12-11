@@ -7,6 +7,7 @@ from django.contrib import admin
 
 
 from . import views
+from .certificate_payments import razorpay_webhook
 from .views import (AddCentreUserAdminView, logout_view,
                     AddDownloadFormView, AddEmployeeView, AddHeadOfficeView,
                     AddKeralaSubCentreView, AddOnlineClassView,
@@ -554,6 +555,7 @@ path(
     path("payment_success/", views.payment_success, name="payment_success"),
 
     path("main_certificate/", views.main_certificate, name="main_certificate"),
+    path("payments/razorpay/webhook/", razorpay_webhook, name="razorpay_webhook"),
 
 
 

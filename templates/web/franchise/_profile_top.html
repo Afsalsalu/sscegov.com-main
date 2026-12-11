@@ -34,6 +34,7 @@
   </div>
 </div>
 <div class="pf-body">
+  {% for message in messages %}<p class="pf-none" role="alert" style="margin-bottom: 14px;">{{ message }}</p>{% endfor %}
   <nav class="pf-tabs" aria-label="Profile sections">
     <a href="{% url 'web:keraladistrict_profile' %}"{% if active == "overview" %} class="is-active" aria-current="page"{% endif %}><i data-lucide="layout-dashboard"></i>Overview</a>
     {% if c %}<a href="{% url 'web:change_password' c.id %}"{% if active == "password" %} class="is-active" aria-current="page"{% endif %}><i data-lucide="lock"></i>Change Password</a>{% endif %}

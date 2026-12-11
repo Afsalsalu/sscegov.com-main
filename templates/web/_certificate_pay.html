@@ -1,0 +1,43 @@
+{# Pay button for the certificate. The server creates the order and verifies the payment. #}
+<button type="button" id="certificate-pay" class="pf-button btn btn-primary">Pay &#8377;{{ certificate_fee|floatformat:"-2" }} for Main Certificate</button>
+<p id="certificate-pay-status" role="status" style="margin-top: 8px;"></p>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function () {
+  var button = document.getElementById("certificate-pay");
+  var status = document.getElementById("certificate-pay-status");
+  function say(text) { status.textContent = text; button.disabled = false; }
+  function post(url, body) {
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}" },
+      body: JSON.stringify(body || {})
+    }).then(function (response) { return response.json(); });
+  }
+  button.addEventListener("click", function () {
+    button.disabled = true;
+    status.textContent = "Starting payment...";
+    post("{% url 'web:certificate_payment_order' %}").then(function (order) {
+      if (!order.razorpay_order_id) { return say(order.message); }
+      var checkout = new Razorpay({
+        key: "{{ razorpay_key_id }}",
+        order_id: order.razorpay_order_id,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Samatwa Service Centre",
+        description: "Certificate Payment",
+        handler: function (response) {
+          status.textContent = "Verifying payment...";
+          post("{% url 'web:centre_certificate_payment' %}", response).then(function (result) {
+            say(result.message);
+            if (result.success) { window.location.reload(); }
+          }).catch(function () { say("Payment is pending. Reload this page in a few minutes."); });
+        },
+        modal: { ondismiss: function () { say("Payment cancelled. You have not been charged for a certificate."); } }
+      });
+      checkout.on("payment.failed", function () { say("Payment failed. Please try again."); });
+      checkout.open();
+    }).catch(function () { say("Payment could not be started. Please try again."); });
+  });
+})();
+</script>

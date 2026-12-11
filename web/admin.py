@@ -785,5 +785,18 @@ admin.site.register(Table_Voucher, TableVoucherAdmin)
 # //////////////////////////////////////////// ACCOUNTS ADMIN END //////////////////////////////////////////// #
 
 
+from .models import CertificateOrder
 
 
+@admin.register(CertificateOrder)
+class CertificateOrderAdmin(admin.ModelAdmin):
+    """Read-only record of certificate payments."""
+
+    list_display = ("order_id", "user", "amount", "currency", "payment_id", "paid_at", "created_at")
+    search_fields = ("order_id", "payment_id", "user__username")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
