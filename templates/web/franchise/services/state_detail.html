@@ -81,8 +81,8 @@
             <span class="st-arrow"><i data-lucide="chevron-right"></i></span>
           </span>
         </a>
-        <button type="button" class="svc-info-btn" data-url="{% url 'web:stateservice_details' service.pk %}"
-          title="View Service Details" aria-label="View details for {{ service.service_name }}" aria-haspopup="dialog">i</button>
+        {% if service.has_details %}<button type="button" class="svc-info-btn" data-url="{% url 'web:stateservice_details' service.pk %}"
+          title="View Service Details" aria-label="View details for {{ service.service_name }}" aria-haspopup="dialog">i</button>{% endif %}
         </div>
         {% endfor %}
       </div>

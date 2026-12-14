@@ -2481,7 +2481,7 @@ class StateServiceByStateView(AdminOrHeadOfficeRequiredMixin, ListView):
 
     def get_queryset(self):
         state_slug = self.kwargs["state_slug"]
-        return StateService.objects.filter(state__slug=state_slug)
+        return StateService.objects.filter(state__slug=state_slug).prefetch_related("steps")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -3046,6 +3046,9 @@ class StateDetailView(DetailView):
     context_object_name = "state"
     slug_field = "slug"
     slug_url_kwarg = "slug"
+
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related("services__steps")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

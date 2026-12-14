@@ -49,8 +49,8 @@
   <div class="grid grid-cols-12 2xl:grid-cols-12 gap-x-5">
     {% for service in object_list %}
     <div class="col-span-12 card md:col-span-6 lg:col-span-3 2xl:col-span-2" style="border: 1px solid; position: relative;">
-      <button type="button" class="svc-info-btn" data-url="{% url 'web:stateservice_details' service.pk %}"
-        title="View Service Details" aria-label="View details for {{ service.service_name }}" aria-haspopup="dialog">i</button>
+      {% if service.has_details %}<button type="button" class="svc-info-btn" data-url="{% url 'web:stateservice_details' service.pk %}"
+        title="View Service Details" aria-label="View details for {{ service.service_name }}" aria-haspopup="dialog">i</button>{% endif %}
       <div class="" style="background-color: antiquewhite">
         <div class="card-body text-center">
           <div class="flex items-center justify-center mx-auto rounded-full size-14 bg-custom-100 text-custom-500 dark:bg-custom-500/20">

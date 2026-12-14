@@ -747,6 +747,14 @@ class StateService(models.Model):
     def __str__(self):
         return self.service_name
 
+    @property
+    def has_details(self):
+        """True when there is real information to show: a non-blank description or at
+        least one non-blank 'How to do' step. A cover image alone does not count."""
+        if (self.description or '').strip():
+            return True
+        return any((s.text or '').strip() for s in self.steps.all())
+
 
 class StateServiceStep(models.Model):
     """One ordered 'How to do' instruction belonging to a StateService."""

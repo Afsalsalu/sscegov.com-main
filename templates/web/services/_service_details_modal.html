@@ -3,27 +3,33 @@
 .svc-info-btn{position:absolute;top:8px;right:8px;z-index:2;width:24px;height:24px;border-radius:50%;border:1.5px solid #0069d9;background:#fff;color:#0069d9;font:italic 700 14px/20px Georgia,serif;cursor:pointer;padding:0}
 .svc-info-btn:hover,.svc-info-btn:focus-visible{background:#0069d9;color:#fff;outline:2px solid #99c2f0;outline-offset:2px}
 body.svc-modal-open{overflow:hidden}
-#svcModal{position:fixed;inset:0;z-index:1055;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:12px}
+#svcModal{position:fixed;inset:0;z-index:1055;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:16px}
 #svcModal.open{display:flex}
-.svc-dialog{background:#fff;color:#222;border-radius:10px;width:100%;max-width:680px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-.svc-close{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:22px;line-height:32px;cursor:pointer;padding:0}
-.svc-scroll{overflow-y:auto}
-.svc-cover{width:100%;aspect-ratio:16/9;max-height:340px;height:auto;object-fit:cover;display:block;background:#e9eef5}
-.svc-cover-ph{aspect-ratio:16/9;max-height:340px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0069d9,#6aa9ee);color:#fff;font-size:44px;font-weight:700}
-.svc-body{padding:18px 22px 24px}
-.svc-body h2{font-size:22px;font-weight:700;margin:0 0 10px}
-.svc-desc{white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;margin-bottom:16px}
-.svc-body h3{font-size:16px;font-weight:700;margin:6px 0 10px}
+.svc-dialog{background:#fff;color:#1f2937;border-radius:14px;width:100%;max-width:560px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.28)}
+.svc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid #e5e7eb;flex:0 0 auto}
+.svc-head h2{font-size:18px;font-weight:700;line-height:1.35;margin:0;color:#111827;overflow-wrap:anywhere}
+.svc-close{flex:0 0 auto;width:32px;height:32px;border-radius:50%;border:0;background:#f1f5f9;color:#475569;font-size:20px;line-height:32px;text-align:center;cursor:pointer;padding:0}
+.svc-close:hover,.svc-close:focus-visible{background:#e2e8f0;color:#0f172a;outline:none}
+.svc-scroll{overflow-y:auto;padding:16px 18px 20px}
+.svc-media{display:flex;justify-content:center;margin:0 0 16px;padding:10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px}
+.svc-cover{display:block;width:100%;max-width:100%;height:160px;object-fit:contain}
+.svc-sec+.svc-sec{margin-top:18px}
+.svc-sec h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin:0 0 8px}
+.svc-desc{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65;margin:0;font-size:15px}
 .svc-ol{list-style:none;padding:0;margin:0;counter-reset:s}
-.svc-ol li{counter-increment:s;display:flex;gap:10px;margin-bottom:10px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
-.svc-ol li:before{content:counter(s);flex:0 0 26px;height:26px;border-radius:50%;background:#0069d9;color:#fff;text-align:center;line-height:26px;font-size:13px;font-weight:600}
-.svc-empty{color:#666;text-align:center;padding:20px 0}
-@media(max-width:576px){.svc-body{padding:14px}}
+.svc-ol li{counter-increment:s;display:flex;gap:10px;margin-bottom:10px;line-height:1.55;font-size:15px;overflow-wrap:anywhere;white-space:pre-line}
+.svc-ol li:last-child{margin-bottom:0}
+.svc-ol li:before{content:counter(s);flex:0 0 24px;height:24px;border-radius:50%;background:#e8f1fd;color:#0069d9;text-align:center;line-height:24px;font-size:12px;font-weight:700}
+.svc-msg{color:#64748b;text-align:center;padding:12px 0;margin:0}
+@media(max-width:576px){#svcModal{padding:10px}.svc-dialog{border-radius:12px;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}.svc-head{padding:14px}.svc-scroll{padding:14px}.svc-cover{height:130px}}
 </style>
 
 <div id="svcModal" aria-hidden="true">
   <div class="svc-dialog" role="dialog" aria-modal="true" aria-labelledby="svcTitle">
-    <button type="button" class="svc-close" id="svcClose" aria-label="Close">&times;</button>
+    <div class="svc-head">
+      <h2 id="svcTitle"></h2>
+      <button type="button" class="svc-close" id="svcClose" aria-label="Close">&times;</button>
+    </div>
     <div class="svc-scroll" id="svcContent"></div>
   </div>
 </div>
@@ -34,28 +40,27 @@ body.svc-modal-open{overflow:hidden}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function open(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('svc-modal-open');document.getElementById('svcClose').focus();}
   function close(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('svc-modal-open');reqId++;if(lastBtn)lastBtn.focus();}
+  var title=document.getElementById('svcTitle');
+  function clean(t){return (t||'').trim();}
   function render(d){
-    content.textContent='';
-    function ph(){return el('div','svc-cover-ph',(d.name||'?').charAt(0).toUpperCase());}
-    if(d.cover_image){var im=el('img','svc-cover');im.alt=d.name+' cover image';
-      im.onerror=function(){im.replaceWith(ph());};im.src=d.cover_image;content.appendChild(im);}
-    else{content.appendChild(ph());}
-    var body=el('div','svc-body');
-    var h=el('h2','',d.name);h.id='svcTitle';body.appendChild(h);
-    if(!d.description&&!d.steps.length){body.appendChild(el('p','svc-empty','Service information is not available yet.'));}
-    if(d.description)body.appendChild(el('div','svc-desc',d.description));
-    if(d.steps.length){body.appendChild(el('h3','','How to Do'));var ol=el('ol','svc-ol');d.steps.forEach(function(t){ol.appendChild(el('li','',t));});body.appendChild(ol);}
-    content.appendChild(body);
+    content.textContent='';title.textContent=d.name||'';
+    var desc=clean(d.description),steps=(d.steps||[]).map(clean).filter(Boolean);
+    if(d.cover_image){
+      var box=el('div','svc-media'),im=el('img','svc-cover');im.alt=(d.name||'Service')+' image';
+      im.onerror=function(){box.remove();};im.src=d.cover_image;box.appendChild(im);content.appendChild(box);
+    }
+    if(desc){var s1=el('section','svc-sec');s1.appendChild(el('h3','','About'));s1.appendChild(el('p','svc-desc',desc));content.appendChild(s1);}
+    if(steps.length){var s2=el('section','svc-sec');s2.appendChild(el('h3','','How to Do'));var ol=el('ol','svc-ol');steps.forEach(function(t){ol.appendChild(el('li','',t));});s2.appendChild(ol);content.appendChild(s2);}
   }
   document.addEventListener('click',function(e){
     var b=e.target.closest('.svc-info-btn');
     if(b){
       lastBtn=b;var id=++reqId;
-      content.textContent='';content.appendChild(el('div','svc-body svc-empty','Loading...'));open();
+      title.textContent='';content.textContent='';content.appendChild(el('p','svc-msg','Loading...'));open();
       fetch(b.dataset.url,{headers:{'Accept':'application/json'},credentials:'same-origin'})
         .then(function(r){if(!r.ok)throw 0;return r.json();})
         .then(function(d){if(id===reqId)render(d);})
-        .catch(function(){if(id===reqId){content.textContent='';content.appendChild(el('div','svc-body svc-empty','Could not load service information. Please try again.'));}});
+        .catch(function(){if(id===reqId){content.textContent='';content.appendChild(el('p','svc-msg','Could not load service information. Please try again.'));}});
       return;
     }
     if(e.target===modal||e.target.id==='svcClose')close();
