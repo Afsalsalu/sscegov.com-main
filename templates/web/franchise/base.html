@@ -126,6 +126,19 @@
 
     </div>
     <!-- end main content -->
+{% if request.user.usertype == 'centre' %}
+<a href="{% url 'web:enquiry_new' %}" class="eq-fab" title="Send an enquiry to Head Office" aria-label="Send an enquiry to Head Office">
+  <i class="fa-solid fa-headset" aria-hidden="true"></i><span>Enquiry</span>
+</a>
+<style>
+.eq-fab{position:fixed;right:20px;bottom:22px;z-index:1004;display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:999px;background:#0d5be1;color:#fff;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 6px 18px rgba(13,91,225,.4)}
+.eq-fab:hover{background:#0a49b8;color:#fff}
+@media(max-width:560px){.eq-fab span{display:none}.eq-fab{padding:14px}}
+@media print{.eq-fab{display:none}}
+</style>
+{% endif %}
+{% if request.user.usertype == 'centre' %}{% include 'web/franchise/_whatsapp_modal.html' %}{% endif %}
+
 
     <div class="fixed items-center hidden bottom-6 right-12 h-header group-data-[navbar=hidden]:flex">
         <button data-drawer-target="customizerButton" type="button"

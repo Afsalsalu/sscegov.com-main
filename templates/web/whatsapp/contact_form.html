@@ -1,0 +1,32 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/whatsapp/_open.html" %}
+<div class="eq-bar"><div><h1>{{ title }}</h1><div class="sub">Numbers such as 9876543210 or +91 98765 43210 are stored as digits with country code.</div></div>
+<a class="eq-btn sec" href="{% url 'web:whatsapp_list' %}">Back</a></div>
+<form method="post" class="eq-card" novalidate>{% csrf_token %}
+{% for e in form.non_field_errors %}<div class="eq-flash error" role="alert">{{ e }}</div>{% endfor %}
+<label for="id_label">Contact Label</label>
+<input type="text" id="id_label" name="label" maxlength="120" value="{{ form.label.value|default:'' }}" class="{% if form.label.errors %}inv{% endif %}" required>
+{% for e in form.label.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<label for="id_whatsapp_number">WhatsApp Number</label>
+<input type="text" id="id_whatsapp_number" name="whatsapp_number" maxlength="30" value="{{ form.whatsapp_number.value|default:'' }}" class="{% if form.whatsapp_number.errors %}inv{% endif %}" required>
+{% for e in form.whatsapp_number.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="is_active" {% if form.is_active.value %}checked{% endif %} style="width:auto"> Active</label>
+<label>Assigned States <small style="font-weight:400;color:#64748b">(optional: a contact with no states is a Draft)</small></label>
+<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="eq-btn sec sm" id="waSelectAll">Select All</button><button type="button" class="eq-btn sec sm" id="waClearAll">Clear All</button></div>
+<div class="wa-states">
+{% for row in state_rows %}<label class="wa-st" style="margin:0;font-weight:400"><input type="checkbox" name="states" value="{{ row.state.pk }}" data-owned="{% if row.owner %}1{% endif %}" {% if row.checked %}checked{% endif %}>
+<span>{{ row.state.state_name }}{% if row.owner %}<small>Active: {{ row.owner.label }}</small>{% endif %}</span></label>
+{% empty %}<p class="sub">No states found. Add states first.</p>{% endfor %}
+</div>
+{% for e in form.states.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<div style="margin-top:16px;display:flex;gap:10px"><button class="eq-btn" type="submit">Save</button><a class="eq-btn sec" href="{% url 'web:whatsapp_list' %}">Cancel</a></div>
+</form>
+<script>
+(function(){
+  var boxes=function(){return document.querySelectorAll('input[name="states"]');};
+  // Select All skips states currently owned by another active contact (tick those deliberately).
+  document.getElementById('waSelectAll').addEventListener('click',function(){boxes().forEach(function(b){if(!b.dataset.owned)b.checked=true;});});
+  document.getElementById('waClearAll').addEventListener('click',function(){boxes().forEach(function(b){b.checked=false;});});
+})();
+</script>
+{% include "web/whatsapp/_close.html" %}{% endblock %}

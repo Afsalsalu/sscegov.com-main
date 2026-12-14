@@ -1,0 +1,4 @@
+<div class="eq-bar" style="justify-content:flex-start;gap:8px">
+  <a class="eq-btn {% if nav != 'main' %}sec{% endif %}" href="{% url 'web:login_history' %}">Centre Login History</a>
+  <a class="eq-btn {% if nav != 'failed' %}sec{% endif %}" href="{% url 'web:login_history_failed' %}">Failed Logins</a>
+</div>

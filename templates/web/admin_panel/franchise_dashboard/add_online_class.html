@@ -10,50 +10,153 @@
         <h4 class="py-5"></h4>
         <div class="card" style="background-color: whitesmoke;">
           <div class="card-body">
-              <h6 class="mb-4 text-15">Add Online Class</h6>
-              <div class="grid grid-cols-1 gap-5 ">
-                <form method="post" enctype="multipart/form-data">
-                  {% csrf_token %}
-                  <div class="form-row">
-                      <div class="form-group{% if form.title.errors %} has-error{% endif %}">
-                          {{ form.title.label_tag }}
-                          {{ form.title }}
-                          {% if form.title.errors %}
-                              <span class="error">{{ form.title.errors|striptags }}</span>
-                          {% endif %}
-                      </div>
+              <h6 class="mb-4 text-15">{{ action_label|default:"Add" }} Online Class</h6>
+              <form method="post" enctype="multipart/form-data" id="ocForm" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="oc-banner" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
 
-                      <div class="form-group{% if form.description.errors %} has-error{% endif %}">
-                          {{ form.description.label_tag }}
-                          {{ form.description }}
-                          {% if form.description.errors %}
-                              <span class="error">{{ form.description.errors|striptags }}</span>
-                          {% endif %}
-                      </div>
+                <fieldset class="oc-sec">
+                  <legend>Basic Details</legend>
+                  <div class="oc-row">
+                    <div class="oc-f{% if form.title.errors %} has-error{% endif %}">
+                      <label for="{{ form.title.id_for_label }}">Class Title <span class="oc-req">*</span></label>
+                      {{ form.title }}
+                      {% if form.title.errors %}<span class="oc-err">{{ form.title.errors|striptags }}</span>{% endif %}
                     </div>
-                    <div class="form-row">
-                      <div class="form-group{% if form.thumbnail.errors %} has-error{% endif %}">
-                        {{ form.thumbnail.label_tag }}
-                        {{ form.thumbnail }}
-                        {% if form.thumbnail.errors %}
-                            <span class="error">{{ form.thumbnail.errors|striptags }}</span>
-                        {% endif %}
+                    <div class="oc-f{% if form.thumbnail.errors %} has-error{% endif %}">
+                      <label for="{{ form.thumbnail.id_for_label }}">Thumbnail Image</label>
+                      {{ form.thumbnail }}
+                      {% if form.instance.thumbnail %}<small class="oc-hint">Current thumbnail is kept unless you choose a new image.</small>{% endif %}
+                      {% if form.thumbnail.errors %}<span class="oc-err">{{ form.thumbnail.errors|striptags }}</span>{% endif %}
                     </div>
-                      <div class="form-group{% if form.class_video_link.errors %} has-error{% endif %}">
-                          {{ form.class_video_link.label_tag }}
-                          {{ form.class_video_link }}
-                          {% if form.class_video_link.errors %}
-                              <span class="error">{{ form.class_video_link.errors|striptags }}</span>
-                          {% endif %}
-                      </div>
-                    </div>
-                  <button type="submit" class="buttonF">Submit</button>
+                  </div>
+                  <div class="oc-f{% if form.description.errors %} has-error{% endif %}">
+                    <label for="{{ form.description.id_for_label }}">Description</label>
+                    {{ form.description }}
+                    <small class="oc-hint"><span id="descCount">0</span>/255</small>
+                    {% if form.description.errors %}<span class="oc-err">{{ form.description.errors|striptags }}</span>{% endif %}
+                  </div>
+                </fieldset>
+
+                <fieldset class="oc-sec">
+                  <legend>Video <span class="oc-req">*</span></legend>
+                  {% if form.instance.pk and form.instance.is_legacy %}
+                  <div class="oc-note">This class uses an older video link. Choose a video type below to convert it.</div>
+                  {% endif %}
+                  <div class="oc-types{% if form.video_type.errors %} has-error{% endif %}" role="radiogroup" aria-label="Video type">
+                    {% for radio in form.video_type %}
+                    <label class="oc-type">
+                      {{ radio.tag }}
+                      <span class="oc-type-body">
+                        <b>{% if radio.data.value == "youtube" %}&#9654; YouTube Video{% else %}&#128193; Upload Video{% endif %}</b>
+                        <small>{% if radio.data.value == "youtube" %}Unlisted or public YouTube link{% else %}MP4 or WebM, up to {{ video_max_mb }} MB{% endif %}</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  {% if form.video_type.errors %}<span class="oc-err">{{ form.video_type.errors|striptags }}</span>{% endif %}
+
+                  <div class="oc-pane{% if form.youtube_url.errors %} has-error{% endif %}" id="paneYoutube" hidden>
+                    <label for="{{ form.youtube_url.id_for_label }}">YouTube Video URL</label>
+                    <input type="text" name="youtube_url" id="{{ form.youtube_url.id_for_label }}" value="{{ form.youtube_url.value|default_if_none:'' }}" placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..." autocomplete="off">
+                    {% if form.youtube_url.errors %}<span class="oc-err">{{ form.youtube_url.errors|striptags }}</span>{% endif %}
+                    <div class="oc-preview" id="ytPreview" hidden></div>
+                  </div>
+
+                  <div class="oc-pane{% if form.video_file.errors %} has-error{% endif %}" id="paneUpload" hidden>
+                    <label for="{{ form.video_file.id_for_label }}">Video File</label>
+                    {{ form.video_file }}
+                    {% if form.instance.video_file and form.instance.video_type == "upload" %}
+                    <small class="oc-hint">Current video is kept unless you choose a new file.</small>
+                    {% endif %}
+                    <div class="oc-fileinfo" id="fileInfo" hidden></div>
+                    <span class="oc-err" id="fileErr">{% if form.video_file.errors %}{{ form.video_file.errors|striptags }}{% endif %}</span>
+                  </div>
+                </fieldset>
+
+                <button type="submit" class="buttonF" id="ocSubmit">{% if form.instance.pk %}Update{% else %}Submit{% endif %}</button>
+                <a href="{% url 'web:onlineclass_list' %}" class="buttonN" style="margin-left:6px;display:inline-block">Cancel</a>
               </form>
-              </div><!--END GRID-->
           </div>
         </div><!--end card-->
 
     </div>
 </div>
+
+<style>
+.oc-sec{border:1px solid #d6e3f8;border-radius:12px;background:#fff;padding:16px 18px;margin-bottom:18px}
+.oc-sec legend{float:none;width:auto;padding:0 8px;font-size:15px;font-weight:700;color:#0d5be1}
+.oc-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:768px){.oc-row{grid-template-columns:1fr}}
+.oc-f,.oc-pane{margin-bottom:12px}
+.oc-f label,.oc-pane label{display:block;font-weight:600;margin-bottom:4px}
+.oc-f input[type=text],.oc-f textarea,.oc-pane input[type=text]{width:100%;padding:8px 10px;border:1px solid #bbb;border-radius:6px;background:#fff}
+.oc-f input[type=file],.oc-pane input[type=file]{width:100%}
+.oc-req{color:#d00000}.oc-hint{display:block;color:#666;margin-top:3px;font-size:.85em}
+.oc-err{display:block;margin-top:4px;font-size:.82em;color:#d00000}
+.has-error input[type=text],.has-error textarea,.has-error input[type=file]{border:1px solid #d00000!important}
+.oc-banner{background:#fdecea;border:1px solid #d00000;color:#a30000;padding:10px 14px;border-radius:6px;margin-bottom:14px}
+.oc-note{background:#fff4d6;border:1px solid #b58100;color:#7a5600;padding:8px 12px;border-radius:6px;margin-bottom:12px}
+.oc-types{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+@media(max-width:576px){.oc-types{grid-template-columns:1fr}}
+.oc-types.has-error .oc-type-body{border-color:#d00000}
+.oc-type{position:relative;cursor:pointer;margin:0}
+.oc-type input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.oc-type-body{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:2px solid #d0dcf0;border-radius:12px;background:#f7faff;transition:border-color .15s,background .15s}
+.oc-type-body small{color:#64748b}
+.oc-type input:checked + .oc-type-body{border-color:#0d5be1;background:#eaf2ff}
+.oc-type input:focus-visible + .oc-type-body{outline:3px solid #99c2f0;outline-offset:2px}
+.oc-preview{position:relative;max-width:480px;aspect-ratio:16/9;margin-top:10px;background:#000;border-radius:8px;overflow:hidden}
+.oc-preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.oc-fileinfo{margin-top:6px;font-size:.9em;color:#0d5be1}
+</style>
+<script>
+(function(){
+  var form=document.getElementById('ocForm'),MAX=50*1024*1024,YT=/^[A-Za-z0-9_-]{11}$/;
+  var radios=[].slice.call(form.querySelectorAll('input[name=video_type]'));
+  var paneY=document.getElementById('paneYoutube'),paneU=document.getElementById('paneUpload');
+  var yt=form.querySelector('input[name=youtube_url]'),file=form.querySelector('input[name=video_file]');
+  var prev=document.getElementById('ytPreview'),info=document.getElementById('fileInfo'),ferr=document.getElementById('fileErr');
+  function ytId(v){
+    try{var u=new URL(/^https?:\/\//i.test(v)?v:'https://'+v),h=u.hostname.replace(/^www\./,''),id='';
+      if(h==='youtu.be')id=u.pathname.split('/')[1]||'';
+      else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].indexOf(h)>-1){
+        var p=u.pathname.split('/').filter(Boolean);
+        if(p[0]==='watch')id=u.searchParams.get('v')||'';else if(['embed','shorts','live','v'].indexOf(p[0])>-1)id=p[1]||'';}
+      return YT.test(id)?id:'';}catch(e){return '';}
+  }
+  function sync(){
+    var t=(radios.filter(function(r){return r.checked;})[0]||{}).value;
+    paneY.hidden=t!=='youtube';paneU.hidden=t!=='upload';
+    if(t!=='youtube'){prev.hidden=true;prev.textContent='';}else{preview();}
+  }
+  function preview(){
+    prev.textContent='';var id=ytId(yt.value);
+    if(!id){prev.hidden=true;return;}
+    var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+id+'?rel=0';f.title='YouTube preview';f.allowFullscreen=true;
+    prev.appendChild(f);prev.hidden=false;
+  }
+  var timer;yt.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(preview,500);});
+  function fmt(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+  file.addEventListener('change',function(){
+    ferr.textContent='';info.hidden=true;var f=file.files[0];if(!f)return;
+    var ok=/\.(mp4|webm|ogv)$/i.test(f.name);
+    if(!ok){ferr.textContent='Unsupported video format. Upload an MP4 or WebM file.';file.value='';return;}
+    if(f.size>MAX){ferr.textContent='Video must be 50 MB or smaller (selected file is '+fmt(f.size)+').';file.value='';return;}
+    info.textContent=f.name+' \u2022 '+fmt(f.size);info.hidden=false;
+  });
+  radios.forEach(function(r){r.addEventListener('change',sync);});
+  var d=form.querySelector('textarea[name=description]'),c=document.getElementById('descCount');
+  function count(){c.textContent=d.value.length;}d.addEventListener('input',count);count();
+  form.addEventListener('input',function(e){var g=e.target.closest('.has-error');if(g){g.classList.remove('has-error');var m=g.querySelector('.oc-err');if(m)m.textContent='';}},true);
+  form.addEventListener('submit',function(e){
+    if(file.files[0]&&file.files[0].size>MAX){e.preventDefault();return;}
+    document.getElementById('ocSubmit').disabled=true;
+  });
+  sync();
+  var first=form.querySelector('.has-error')||form.querySelector('.oc-banner');
+  if(first)first.scrollIntoView({behavior:'smooth',block:'center'});
+})();
+</script>
 
 {% endblock %}

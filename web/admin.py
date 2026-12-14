@@ -608,6 +608,7 @@ class HeadOfficeAdmin(admin.ModelAdmin):
 class OnlineClassAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "video_type",
         "class_video_link",
         "thumbnail_tag",
         "description",
@@ -625,6 +626,9 @@ class OnlineClassAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "title",
+                    "video_type",
+                    "youtube_video_id",
+                    "video_file",
                     "class_video_link",
                     "thumbnail",
                     "description",
@@ -800,3 +804,29 @@ class CertificateOrderAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+# Centre login history: read-only (history must not be edited or deleted here).
+from .models import CentreLoginFailure, CentreLoginSession  # noqa: E402
+
+
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CentreLoginSession)
+class CentreLoginSessionAdmin(_ReadOnlyAdmin):
+    list_display = ("user", "centre", "login_at", "logout_at", "last_activity_at", "ip_address")
+    exclude = ("session_key_hash",)
+
+
+@admin.register(CentreLoginFailure)
+class CentreLoginFailureAdmin(_ReadOnlyAdmin):
+    list_display = ("username_attempted", "centre", "attempted_at", "ip_address", "failure_reason")

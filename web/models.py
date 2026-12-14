@@ -1,3 +1,4 @@
+from .online_class_media import online_class_video_storage, video_upload_path
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import AbstractUser, BaseUserManager
@@ -568,6 +569,28 @@ class OnlineClass(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
+    # Exactly one source is active, chosen by video_type. class_video_link is the
+    # legacy field and is kept untouched for old records.
+    VIDEO_YOUTUBE = "youtube"
+    VIDEO_UPLOAD = "upload"
+    VIDEO_TYPE_CHOICES = [(VIDEO_YOUTUBE, "YouTube Video"), (VIDEO_UPLOAD, "Uploaded Video")]
+    video_type = models.CharField(max_length=10, choices=VIDEO_TYPE_CHOICES, blank=True, default="")
+    youtube_video_id = models.CharField(max_length=11, blank=True, default="")
+    video_file = models.FileField(
+        upload_to=video_upload_path, storage=online_class_video_storage, blank=True, null=True
+    )
+
+    @property
+    def has_video(self):
+        if self.video_type == self.VIDEO_YOUTUBE:
+            return bool(self.youtube_video_id)
+        if self.video_type == self.VIDEO_UPLOAD:
+            return bool(self.video_file)
+        return False
+
+    @property
+    def is_legacy(self):
+        return not self.video_type and bool(self.class_video_link)
 
     def update_service(self, **kwargs):
         """
@@ -656,6 +679,9 @@ class DownloadForm(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
+    # Availability. Existing rows default to All States + All Services.
+    all_states = models.BooleanField(default=True)
+    all_services = models.BooleanField(default=True)
 
     def update_service(self, **kwargs):
         """
@@ -715,10 +741,38 @@ class StateService(models.Model):
     updated_at = models.DateTimeField(auto_now=True,blank=True, null=True)
     is_active = models.BooleanField(default=True)
     is_popular = models.BooleanField(default=False)
+    cover_image = models.ImageField(upload_to='media/servicecover', blank=True, null=True)
+    description = models.TextField(blank=True, default='')
 
     def __str__(self):
         return self.service_name
-    
+
+
+class StateServiceStep(models.Model):
+    """One ordered 'How to do' instruction belonging to a StateService."""
+    service = models.ForeignKey(StateService, on_delete=models.CASCADE, related_name='steps')
+    position = models.PositiveIntegerField(default=0)
+    text = models.CharField(max_length=500)
+
+    class Meta:
+        ordering = ['position', 'pk']
+        indexes = [models.Index(fields=['service', 'position'])]
+
+    def __str__(self):
+        return f"{self.service_id}: {self.text[:40]}"
+
+
+# AddState / StateService are each defined twice in this module (the later one wins),
+# so the DownloadForm availability relations are attached here, after the final
+# definitions, to bind to the classes Django actually registers.
+DownloadForm.add_to_class(
+    'states',
+    models.ManyToManyField(AddState, blank=True, related_name='download_forms'),
+)
+DownloadForm.add_to_class(
+    'services',
+    models.ManyToManyField(StateService, blank=True, related_name='download_forms'),
+)
 
 
     
@@ -738,10 +792,6 @@ class StateService(models.Model):
 #     coid = models.CharField(max_length=1)
 #     brid = models.CharField(max_length=1)
 #     FYCcode = models.CharField(max_length=1)
-
-
-    def __str__(self):
-        return self.account_code
 
 
 from django.db import models
@@ -1117,3 +1167,245 @@ class Banner(models.Model):
 def delete_banner_file(sender, instance, **kwargs):
     if instance.image:
         instance.image.storage.delete(instance.image.name)
+
+
+# ---------------------------------------------------------------------------
+# Enquiry & Customer Support (centre <-> head office conversation tickets)
+# ---------------------------------------------------------------------------
+class EnquiryTicket(models.Model):
+    STATUS_NEW = "new"
+    STATUS_OPEN = "open"
+    STATUS_IN_PROGRESS = "in_progress"
+    STATUS_WAITING = "waiting_centre"
+    STATUS_RESOLVED = "resolved"
+    STATUS_CLOSED = "closed"
+    STATUS_CHOICES = [
+        (STATUS_NEW, "New"),
+        (STATUS_OPEN, "Open"),
+        (STATUS_IN_PROGRESS, "In Progress"),
+        (STATUS_WAITING, "Waiting for Centre"),
+        (STATUS_RESOLVED, "Resolved"),
+        (STATUS_CLOSED, "Closed"),
+    ]
+    CATEGORY_CHOICES = [
+        ("general", "General"),
+        ("technical", "Technical"),
+        ("payment", "Payment / Wallet"),
+        ("service", "Service"),
+        ("exam", "Exam / Certificate"),
+        ("other", "Other"),
+    ]
+
+    ticket_no = models.CharField(max_length=20, unique=True, null=True, blank=True, editable=False)
+    centre = models.ForeignKey(
+        "CentreUserAccount", on_delete=models.PROTECT, related_name="enquiry_tickets"
+    )
+    subject = models.CharField(max_length=200)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="general")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_NEW, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_activity_at = models.DateTimeField(default=timezone.now, db_index=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_activity_at", "-id"]
+        indexes = [models.Index(fields=["centre", "status"])]
+
+    def __str__(self):
+        return f"{self.ticket_no or self.pk} - {self.subject}"
+
+    @property
+    def is_closed(self):
+        return self.status == self.STATUS_CLOSED
+
+
+class EnquiryMessage(models.Model):
+    SENDER_CENTRE = "centre"
+    SENDER_ADMIN = "admin"
+    SENDER_CHOICES = [(SENDER_CENTRE, "Centre"), (SENDER_ADMIN, "Admin")]
+
+    EMAIL_PENDING = "pending"
+    EMAIL_SENT = "sent"
+    EMAIL_FAILED = "failed"
+    EMAIL_SKIPPED = "skipped"
+    EMAIL_CHOICES = [
+        (EMAIL_PENDING, "Pending"),
+        (EMAIL_SENT, "Sent"),
+        (EMAIL_FAILED, "Failed"),
+        (EMAIL_SKIPPED, "Skipped"),
+    ]
+
+    ticket = models.ForeignKey(EnquiryTicket, on_delete=models.CASCADE, related_name="messages")
+    sender_type = models.CharField(max_length=10, choices=SENDER_CHOICES)
+    sender_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="enquiry_messages",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    email_status = models.CharField(max_length=10, choices=EMAIL_CHOICES, default=EMAIL_PENDING, db_index=True)
+    email_to = models.CharField(max_length=254, blank=True, default="")
+    email_error = models.TextField(blank=True, default="")
+    email_attempts = models.PositiveSmallIntegerField(default=0)
+    email_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.ticket_id}/{self.sender_type}/{self.pk}"
+
+
+class EnquiryStatusHistory(models.Model):
+    ticket = models.ForeignKey(EnquiryTicket, on_delete=models.CASCADE, related_name="status_history")
+    old_status = models.CharField(max_length=20, blank=True, default="")
+    new_status = models.CharField(max_length=20)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["changed_at", "id"]
+
+
+class EnquirySettings(models.Model):
+    """Singleton (pk=1): where centre enquiries are notified."""
+
+    admin_notification_email = models.EmailField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name_plural = "Enquiry settings"
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+# ---------------------------------------------------------------------------
+# Centre login history (one row per login session / device)
+# ---------------------------------------------------------------------------
+class CentreLoginSession(models.Model):
+    LOGOUT_USER = "user"
+    LOGOUT_PASSWORD_CHANGE = "password_change"
+    LOGOUT_CHOICES = [
+        (LOGOUT_USER, "User logged out"),
+        (LOGOUT_PASSWORD_CHANGE, "Password changed"),
+    ]
+
+    centre = models.ForeignKey(
+        "CentreUserAccount", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="login_sessions",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="centre_login_sessions",
+    )
+    # SHA-256 of the Django session key. The raw key is never stored.
+    session_key_hash = models.CharField(max_length=64, unique=True)
+    login_at = models.DateTimeField(default=timezone.now)
+    logout_at = models.DateTimeField(null=True, blank=True)
+    last_activity_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    logout_reason = models.CharField(max_length=20, blank=True, default="", choices=LOGOUT_CHOICES)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ["-login_at", "-id"]
+        indexes = [
+            models.Index(fields=["centre", "-login_at"], name="clh_sess_centre_login"),
+            models.Index(fields=["login_at"], name="clh_sess_login"),
+            models.Index(fields=["logout_at"], name="clh_sess_logout"),
+            models.Index(fields=["last_activity_at"], name="clh_sess_activity"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} @ {self.login_at:%Y-%m-%d %H:%M}"
+
+
+class CentreLoginFailure(models.Model):
+    REASON_INVALID = "invalid_credentials"
+    REASON_CAPTCHA = "captcha"
+    REASON_INACTIVE = "inactive_account"
+    REASON_CHOICES = [
+        (REASON_INVALID, "Invalid username or password"),
+        (REASON_CAPTCHA, "CAPTCHA failed"),
+        (REASON_INACTIVE, "Inactive account"),
+    ]
+
+    username_attempted = models.CharField(max_length=255, blank=True, default="")
+    centre = models.ForeignKey(
+        "CentreUserAccount", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="login_failures",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="centre_login_failures",
+    )
+    attempted_at = models.DateTimeField(default=timezone.now)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True, default="")
+    failure_reason = models.CharField(max_length=20, choices=REASON_CHOICES, default=REASON_INVALID)
+
+    class Meta:
+        ordering = ["-attempted_at", "-id"]
+        indexes = [
+            models.Index(fields=["attempted_at"], name="clh_fail_at"),
+            models.Index(fields=["username_attempted"], name="clh_fail_username"),
+            models.Index(fields=["centre", "-attempted_at"], name="clh_fail_centre_at"),
+        ]
+
+    def __str__(self):
+        return f"{self.username_attempted} @ {self.attempted_at:%Y-%m-%d %H:%M}"
+
+
+# ---------------------------------------------------------------------------
+# State-wise WhatsApp contacts (centre dashboard "Get WhatsApp")
+# ---------------------------------------------------------------------------
+class WhatsAppContact(models.Model):
+    label = models.CharField(max_length=120)
+    # Normalised digits including country code, e.g. 919876543210 (no "+").
+    whatsapp_number = models.CharField(max_length=15)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["label", "id"]
+
+    def __str__(self):
+        return self.label
+
+
+class WhatsAppStateAssignment(models.Model):
+    contact = models.ForeignKey(
+        WhatsAppContact, on_delete=models.CASCADE, related_name="assignments"
+    )
+    state = models.ForeignKey(
+        "AddState", on_delete=models.CASCADE, related_name="whatsapp_assignments"
+    )
+    # Equals `state` while the contact is active, NULL otherwise. The unique
+    # constraint on it lets the database itself guarantee "at most one active
+    # contact per state" (NULLs never collide; works on SQLite and MySQL).
+    active_state = models.ForeignKey(
+        "AddState", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["contact", "state"], name="wa_unique_contact_state"),
+            models.UniqueConstraint(fields=["active_state"], name="wa_unique_active_state"),
+        ]
+
+    def __str__(self):
+        return f"{self.contact_id}->{self.state_id}"

@@ -1,0 +1,23 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<div class="eq-bar"><div><h1>Enquiries &amp; Customer Support</h1><div class="sub">Tickets raised by centres.</div></div>
+<a class="eq-btn sec" href="{% url 'web:enquiry_settings' %}">&#9881; Settings</a></div>
+{% if email_enabled and not notify_email %}<div class="eq-note">Admin notification email is not configured, so new centre enquiries are <strong>not emailed</strong>. <a href="{% url 'web:enquiry_settings' %}">Configure it</a>.</div>{% endif %}
+<form method="get" class="eq-bar" style="justify-content:flex-start">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search ticket, subject, centre" style="max-width:320px">
+  <select name="status" style="max-width:220px"><option value="">All statuses</option>
+  {% for v, l in statuses %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="eq-btn" type="submit">Filter</button>
+</form>
+<div class="tw"><table><thead><tr><th>Ticket</th><th>Centre</th><th>Subject</th><th>Status</th><th>Last activity</th>{% if email_enabled %}<th>Email</th>{% endif %}</tr></thead><tbody>
+{% for t in page %}<tr>
+<td><a href="{% url 'web:enquiry_admin_detail' t.pk %}"><strong>{{ t.ticket_no }}</strong></a></td>
+<td>{{ t.centre.centre_name|default:t.centre.name }}</td>
+<td><a href="{% url 'web:enquiry_admin_detail' t.pk %}">{{ t.subject }}</a></td>
+<td><span class="eq-badge {{ t.status }}">{{ t.get_status_display }}</span></td>
+<td>{{ t.last_activity_at|date:"d M Y, H:i" }}</td>
+{% if email_enabled %}<td>{% if t.pk in problem_ids %}<span class="eq-badge failed">Needs attention</span>{% else %}<span class="eq-badge sent">OK</span>{% endif %}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="{% if email_enabled %}6{% else %}5{% endif %}">No enquiries found.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "web/enquiry/_pager.html" %}
+{% include "web/enquiry/_close.html" %}{% endblock %}

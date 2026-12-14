@@ -1,0 +1,37 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/login_history/_open.html" %}
+<h1>Centre Login History</h1>
+<p class="sub">Based on recorded server activity only: a browser tab left open is not detected. "Currently Active" = request within {{ active_minutes }} min, "Recently Active" = within {{ recent_minutes }} min.</p>
+{% include "web/login_history/_nav.html" with nav="main" %}
+<div class="eq-cards">
+  <div class="eq-stat"><b>{{ cards.total }}</b><span>Total Centres</span></div>
+  <div class="eq-stat"><b>{{ cards.today }}</b><span>Logged In Today</span></div>
+  <div class="eq-stat"><b>{{ cards.active }}</b><span>Currently Active</span></div>
+  <div class="eq-stat"><b>{{ cards.never }}</b><span>Never Logged In</span></div>
+</div>
+<form method="get" class="eq-card eq-filter">
+  <div><label>Centre name / ID / username</label><input type="search" name="q" value="{{ q }}" maxlength="100"></div>
+  <div><label>Status</label><select name="status"><option value="">All</option>{% for v, l in status_choices %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label>From</label><input type="date" name="from" value="{{ d_from }}"></div>
+  <div><label>To</label><input type="date" name="to" value="{{ d_to }}"></div>
+  <div style="flex:0 0 auto"><button class="eq-btn" type="submit">Filter</button></div>
+</form>
+<div class="eq-bar"><span>{{ page.paginator.count }} centre(s)</span>
+<span><a class="eq-btn sec sm" href="{% url 'web:login_history_export' 'centres' 'excel' %}?{{ qs }}">Export Excel</a>
+<a class="eq-btn sec sm" href="{% url 'web:login_history_export' 'centres' 'pdf' %}?{{ qs }}">Export PDF</a></span></div>
+<div class="tw"><table><thead><tr><th>Centre</th><th>Username</th><th>Last Login</th><th>Last Activity</th><th>Status</th><th>IP Address</th><th>Sessions</th></tr></thead><tbody>
+{% for c in page %}<tr>
+<td><a href="{% url 'web:login_history_detail' c.pk %}"><strong>{{ c.centre_name|default:c.name }}</strong></a><br><small>ID {{ c.pk|stringformat:"06d" }}</small></td>
+<td>{{ c.user.username }}</td>
+<td>{{ c.shown_last_login|date:"d M Y, H:i"|default:"—" }}</td>
+<td>{{ c.last_activity|date:"d M Y, H:i"|default:"—" }}</td>
+<td><span class="eq-badge {{ c.status }}">{{ c.status_label }}</span></td>
+<td>{{ c.last_ip|default:"—" }}</td>
+<td>{{ c.session_count }}</td></tr>
+{% empty %}<tr><td colspan="7">No centres match.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page.paginator.num_pages > 1 %}<div class="eq-pager">
+{% if page.has_previous %}<a class="eq-btn sec sm" href="?page={{ page.previous_page_number }}&{{ qs }}">Previous</a>{% endif %}
+<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="eq-btn sec sm" href="?page={{ page.next_page_number }}&{{ qs }}">Next</a>{% endif %}</div>{% endif %}
+{% include "web/login_history/_close.html" %}{% endblock %}

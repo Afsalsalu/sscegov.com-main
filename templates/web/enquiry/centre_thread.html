@@ -1,0 +1,18 @@
+{% extends "web/franchise/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<style>.eq-msg.centre{align-self:flex-end;background:#e8f1ff;border-color:#bcd3f7}.eq-msg.admin{align-self:flex-start;background:#f1f5f9;border-color:#dbe5f1}</style>
+<div class="eq-bar"><div><h1>{{ ticket.ticket_no }} &middot; {{ ticket.subject }}</h1>
+<div class="sub">{{ ticket.get_category_display }} &middot; opened {{ ticket.created_at|date:"d M Y, H:i" }} &middot; <span class="eq-badge {{ ticket.status }}">{{ ticket.get_status_display }}</span></div></div>
+<a class="eq-btn sec" href="{% url 'web:enquiry_my_tickets' %}">My Tickets</a></div>
+<div class="eq-card"><div class="eq-msgs">
+{% for m in conversation %}<div class="eq-msg {{ m.sender_type }}">
+<div class="meta"><strong>{% if m.sender_type == 'admin' %}Head Office{% else %}You{% endif %}</strong><span>{{ m.created_at|date:"d M Y, H:i" }}</span></div>
+<div class="txt">{{ m.body }}</div></div>{% endfor %}
+</div></div>
+{% if ticket.is_closed %}<div class="eq-note">This ticket is closed. Please open a new enquiry if you need more help.</div>
+{% else %}<form method="post" class="eq-card" novalidate>{% csrf_token %}
+<label for="id_body">Reply</label>
+<textarea id="id_body" name="body" rows="4" maxlength="5000" class="{% if form.body.errors %}inv{% endif %}" required>{{ form.body.value|default:'' }}</textarea>
+{% for e in form.body.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<div style="margin-top:12px"><button class="eq-btn" type="submit">Send Reply</button></div></form>{% endif %}
+{% include "web/enquiry/_close.html" %}{% endblock %}

@@ -17,6 +17,12 @@
 .st-search input { width: 100%; height: 43px; padding: 0 14px 0 56px; background: #fff; border: 1px solid #d3dff2; border-radius: 10px; font-size: 14px; color: #10244b; outline: none; transition: border-color .15s, box-shadow .15s; }
 .st-search input::placeholder { color: #7c8aa5; }
 .st-search input:focus { border-color: #1459e8; box-shadow: 0 0 0 3px rgba(20,89,232,.14); }
+.st-navs { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-navbtn { display: inline-flex; align-items: center; gap: 7px; height: 43px; padding: 0 14px; background: #fff; border: 1px solid #1459e8; border-radius: 10px; color: #1459e8; font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background .15s, color .15s; }
+.st-navbtn:hover, .st-navbtn:focus-visible { background: #1459e8; color: #fff; }
+.st-navbtn svg { width: 17px; height: 17px; }
+.st-navbtn.st-navbtn-solid { background: #1459e8; color: #fff; }
+.st-navbtn.st-navbtn-solid:hover { background: #0f47ba; }
 .st-total { padding: 8px 14px; background: #e8f0fd; border: 1px solid #dbe6f8; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 /* Compact cards, shared by state and service listings. */
@@ -44,6 +50,7 @@
   .st-body { padding: 0 16px 24px; }
   .st-toolbar { padding: 16px 0; }
   .st-search { flex-basis: 100%; }
+  .st-navbtn { height: 38px; padding: 0 11px; font-size: 13px; }
   .st-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding-top: 16px; }
   .st-count { padding: 2px 7px; font-size: 11px; }
 }

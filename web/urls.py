@@ -52,13 +52,15 @@ from .views import (AddCentreUserAdminView, logout_view,
                     KeralaSubCentreView, LatestNewsCentreAddView,
                     LatestNewsCentreListView,
                     MediaAdminCreateView, MediaAdminListView, MediaListView,
-                    OnlineClassListView, OnlineClassView,
+                    OnlineClassListView, OnlineClassView, OnlineClassVideoView,
+                    FranchiseLatestNewsView, FranchiseLatestNewsThumbView,
+                    MyStateServicesView,
                     SoftwaresView, SoftwareView,
                     StateDashboardView, StateDetailView, StateListView,
                     StateServiceByStateView, StateServiceCreateView,
                     StateServiceDeleteView, ServiceListExcelExportView,
                     StateServiceListView, ServiceListPDFExportView,
-                    StateServiceUpdateView,csp_violation_report,csp_report_endpoint,
+                    StateServiceUpdateView, StateServiceDetailsAPIView, csp_violation_report,csp_report_endpoint,
                     csp_report_view,AccountMasterView,AccountmMasterUserView,DeleteAccountmMasterUserView,
 		    AccountMasterDetailView,EditAccountmMasterUserView,CompanyDetailsMasterView,CompanyMasterUserView,CompanyMasterDetailView,
 		    DeletecompanymMasterUserView,EditCompanyMasterUserView,AccountDebitNoteView,DeleteDebitNoteView,SearchDebitTableView,AccountDebitNoteView,
@@ -77,6 +79,9 @@ def redirect_to_home(request):
 
 app_name = "web"
 
+from . import enquiry_views
+from . import login_history_views
+from . import whatsapp_views
 urlpatterns = [
     # Main
     path("", views.index, name="index"),
@@ -344,6 +349,7 @@ path(
 ),
 
     path("franchise-dashboard/all-states/", StateListView.as_view(), name="state_list"),
+    path("franchise-dashboard/my-services/", MyStateServicesView.as_view(), name="my_state_services"),
     path(
         "franchise-dashboard/services/<slug:slug>/",
         StateDetailView.as_view(),
@@ -364,6 +370,11 @@ path(
         "states/<slug:state_slug>/services/",
         StateServiceByStateView.as_view(),
         name="stateservice_by_state",
+    ),
+    path(
+        "stateservice/<int:pk>/details/",
+        StateServiceDetailsAPIView.as_view(),
+        name="stateservice_details",
     ),
     path(
         "states/<slug:state_slug>/services/add/",
@@ -429,6 +440,21 @@ path(
         "franchise-dashboard/online-class/",
         OnlineClassView.as_view(),
         name="online_class",
+    ),
+    path(
+        "franchise-dashboard/latest-news/",
+        FranchiseLatestNewsView.as_view(),
+        name="franchise_latest_news",
+    ),
+    path(
+        "franchise-dashboard/latest-news/<int:pk>/thumb/",
+        FranchiseLatestNewsThumbView.as_view(),
+        name="franchise_latest_news_thumb",
+    ),
+    path(
+        "online-class/video/<int:pk>/",
+        OnlineClassVideoView.as_view(),
+        name="online_class_video",
     ),
     # franchise - softwares
     path("franchise-dashboard/softwares/", SoftwaresView.as_view(), name="softwares"),
@@ -668,9 +694,25 @@ path(
 
     path("deposit-money/", views.deposit_money, name="deposit_money"),
     # path('diagnose-keys/', views.diagnose_keys, name='diagnose_keys'),
-
-
-
+    # Enquiry & Customer Support
+    path("franchise-dashboard/enquiries/", enquiry_views.EnquiryMyTicketsView.as_view(), name="enquiry_my_tickets"),
+    path("franchise-dashboard/enquiries/new/", enquiry_views.EnquiryNewView.as_view(), name="enquiry_new"),
+    path("franchise-dashboard/enquiries/<int:pk>/", enquiry_views.EnquiryThreadView.as_view(), name="enquiry_thread"),
+    path("head-office/enquiries/", enquiry_views.EnquiryAdminListView.as_view(), name="enquiry_admin_list"),
+    path("head-office/enquiries/settings/", enquiry_views.EnquirySettingsView.as_view(), name="enquiry_settings"),
+    path("head-office/enquiries/<int:pk>/", enquiry_views.EnquiryAdminDetailView.as_view(), name="enquiry_admin_detail"),
+    path("head-office/enquiries/<int:pk>/retry/<int:msg_id>/", enquiry_views.EnquiryRetryEmailView.as_view(), name="enquiry_retry_email"),
+    # Centre login history
+    path("head-office/centre-login-history/", login_history_views.LoginHistoryDashboardView.as_view(), name="login_history"),
+    path("head-office/centre-login-history/failed/", login_history_views.LoginFailureListView.as_view(), name="login_history_failed"),
+    path("head-office/centre-login-history/export/<str:kind>/<str:fmt>/", login_history_views.LoginHistoryExportView.as_view(), name="login_history_export"),
+    path("head-office/centre-login-history/<int:pk>/", login_history_views.LoginHistoryDetailView.as_view(), name="login_history_detail"),
+    # WhatsApp contact management
+    path("head-office/whatsapp-contacts/", whatsapp_views.WhatsAppContactListView.as_view(), name="whatsapp_list"),
+    path("head-office/whatsapp-contacts/add/", whatsapp_views.WhatsAppContactCreateView.as_view(), name="whatsapp_add"),
+    path("head-office/whatsapp-contacts/<int:pk>/edit/", whatsapp_views.WhatsAppContactUpdateView.as_view(), name="whatsapp_edit"),
+    path("head-office/whatsapp-contacts/<int:pk>/toggle/", whatsapp_views.WhatsAppContactToggleView.as_view(), name="whatsapp_toggle"),
+    path("franchise-dashboard/whatsapp/contact/", whatsapp_views.WhatsAppResolveView.as_view(), name="whatsapp_resolve"),
 ]
 handler404 = notfound
 

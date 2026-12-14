@@ -76,6 +76,7 @@
         </div>
         <span class="st-total"><i data-lucide="layout-grid"></i>{% block total %}{% endblock %}</span>
       </div>
+      {% block filters %}{% endblock %}
       <div class="rs-list">{% block rows %}{% endblock %}</div>
       <div class="st-empty" id="resourceEmpty" hidden>No matching results.</div>
     </div>

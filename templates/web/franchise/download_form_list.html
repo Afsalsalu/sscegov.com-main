@@ -12,6 +12,27 @@
 <path d="M152 65 V85 M143 77 L152 86 L161 77" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 {% endblock %}
 
+{% block filters %}
+<form method="get" class="df-filter" aria-label="Filter forms">
+  <label>State
+    <select name="state" disabled aria-label="Your state"><option>{% if centre_state %}{{ centre_state.state_name }}{% else %}Your state{% endif %}</option></select>
+  </label>
+  <label>Service
+    <select name="service" id="serviceFilter" onchange="this.form.submit()" aria-label="Filter by service">
+      <option value="">All services</option>
+      {% for name in filter_services %}<option value="{{ name }}"{% if selected_service|lower == name|lower %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Apply</button></noscript>
+</form>
+<style>
+.df-filter{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.df-filter label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:#33507f;flex:1 1 200px;max-width:280px}
+.df-filter select{padding:9px 10px;border:1px solid #cdd9ee;border-radius:10px;background:#fff;font-weight:400;color:#102a56}
+.df-filter select:disabled{background:#eef3fb;opacity:1}
+</style>
+{% endblock %}
+
 {% block rows %}
 {% for download_form in download_forms %}
 {% with info=download_form.pdf|file_info %}
@@ -27,6 +48,6 @@
 </article>
 {% endwith %}
 {% empty %}
-<div class="st-empty">No forms are available yet.</div>
+<div class="st-empty">{% if selected_service %}No forms are available for the selected service.{% else %}No forms are available for your state yet.{% endif %}</div>
 {% endfor %}
 {% endblock %}

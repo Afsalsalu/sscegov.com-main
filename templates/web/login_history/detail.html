@@ -1,0 +1,30 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/login_history/_open.html" %}
+<div class="eq-bar"><div><h1>{{ centre.centre_name|default:centre.name }}</h1>
+<div class="sub">Centre ID {{ centre.pk|stringformat:"06d" }} &middot; {{ centre.user.username }} &middot; each device/browser session is listed separately</div></div>
+<a class="eq-btn sec" href="{% url 'web:login_history' %}">Back</a></div>
+<form method="get" class="eq-card eq-filter">
+  <div><label>From</label><input type="date" name="from" value="{{ d_from }}"></div>
+  <div><label>To</label><input type="date" name="to" value="{{ d_to }}"></div>
+  <div style="flex:0 0 auto"><button class="eq-btn" type="submit">Filter</button></div>
+</form>
+<div class="tw"><table><thead><tr><th>Login</th><th>Logout</th><th>Last Activity</th><th>Status</th><th>IP Address</th><th>Browser / Device</th><th>Logout Reason</th></tr></thead><tbody>
+{% for s in page %}<tr>
+<td>{{ s.login_at|date:"d M Y, H:i" }}</td>
+<td>{{ s.logout_at|date:"d M Y, H:i"|default:"—" }}</td>
+<td>{{ s.last_activity_at|date:"d M Y, H:i" }}</td>
+<td><span class="eq-badge {{ s.status }}">{{ s.status_label }}</span></td>
+<td>{{ s.ip_address|default:"—" }}</td>
+<td style="max-width:320px">{{ s.user_agent|default:"—" }}</td>
+<td>{{ s.get_logout_reason_display|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="7">No tracked sessions.{% if centre.user.last_login %} Last login before tracking: {{ centre.user.last_login|date:"d M Y, H:i" }}.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page.paginator.num_pages > 1 %}<div class="eq-pager">
+{% if page.has_previous %}<a class="eq-btn sec sm" href="?page={{ page.previous_page_number }}&{{ qs }}">Previous</a>{% endif %}
+<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="eq-btn sec sm" href="?page={{ page.next_page_number }}&{{ qs }}">Next</a>{% endif %}</div>{% endif %}
+{% if failures %}<div class="eq-card" style="margin-top:16px"><strong>Recent failed attempts for this centre</strong>
+<div class="tw" style="margin-top:8px"><table><thead><tr><th>When</th><th>Username</th><th>IP</th><th>Reason</th></tr></thead><tbody>
+{% for f in failures %}<tr><td>{{ f.attempted_at|date:"d M Y, H:i" }}</td><td>{{ f.username_attempted }}</td><td>{{ f.ip_address|default:"—" }}</td><td>{{ f.get_failure_reason_display }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% include "web/login_history/_close.html" %}{% endblock %}

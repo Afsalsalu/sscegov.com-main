@@ -1,0 +1,93 @@
+{% comment %}Centre-only WhatsApp support: floating button + modal. The number for the
+centre's OWN state is fetched when the modal opens; the wa.me link is built in the
+browser, so the typed message is never sent to or stored by Django.{% endcomment %}
+<button type="button" class="wa-fab" id="waFab" aria-label="Chat with support on WhatsApp" title="Chat on WhatsApp">
+  <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><path fill="#fff" d="M16.003 3C8.83 3 3 8.83 3 16c0 2.29.6 4.52 1.74 6.49L3 29l6.68-1.7A12.94 12.94 0 0 0 16 29c7.17 0 13-5.83 13-13S23.17 3 16.003 3zm0 23.7c-1.95 0-3.86-.53-5.53-1.52l-.4-.24-3.96 1.01 1.06-3.86-.26-.4A10.66 10.66 0 0 1 5.3 16c0-5.9 4.8-10.7 10.7-10.7S26.7 10.1 26.7 16s-4.8 10.7-10.697 10.7zm5.87-8c-.32-.16-1.9-.94-2.2-1.04-.3-.11-.51-.16-.73.16-.21.32-.83 1.04-1.02 1.26-.19.21-.37.24-.7.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.15-.14.32-.37.48-.56.16-.19.21-.32.32-.54.1-.21.05-.4-.03-.56-.08-.16-.73-1.76-1-2.4-.26-.63-.53-.54-.73-.55h-.62c-.21 0-.56.08-.85.4-.29.32-1.12 1.1-1.12 2.68s1.15 3.11 1.31 3.32c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.46.21 2.01.13.61-.09 1.9-.78 2.16-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg>
+</button>
+<div id="waModal" aria-hidden="true">
+  <div class="wa-dialog" role="dialog" aria-modal="true" aria-labelledby="waTitle">
+    <button type="button" class="wa-close" id="waClose" aria-label="Close">&times;</button>
+    <h2 id="waTitle">Chat with us on WhatsApp</h2>
+    <div id="waLoading" class="wa-note">Checking WhatsApp support for your state&hellip;</div>
+    <div id="waUnavailable" class="wa-note wa-bad" hidden>
+      <p id="waUnavailableText">WhatsApp support is not available for your state yet.</p>
+      <a href="{% url 'web:enquiry_new' %}" class="wa-link">Contact us through Enquiry</a>
+    </div>
+    <div id="waForm" hidden>
+      <label for="waMessage">Your message</label>
+      <textarea id="waMessage" rows="5" maxlength="1000" placeholder="Type your message (optional)"></textarea>
+      <div class="wa-count"><span id="waCount">0</span> / 1000</div>
+      <div id="waError" class="wa-err" role="alert" hidden></div>
+      <button type="button" id="waGo" class="wa-go" disabled>Get WhatsApp</button>
+      <p class="wa-hint">WhatsApp will open with your message ready. You send it yourself from WhatsApp.</p>
+    </div>
+  </div>
+</div>
+<style>
+body.wa-open{overflow:hidden}
+.wa-fab{position:fixed;right:20px;bottom:82px;z-index:1004;width:52px;height:52px;border:0;border-radius:50%;background:#25d366;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(37,211,102,.45)}
+.wa-fab:hover{background:#1ebe5a}
+.wa-fab:focus-visible{outline:3px solid #0d5be1;outline-offset:2px}
+#waModal{position:fixed;inset:0;z-index:1060;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(8,18,40,.7)}
+#waModal.open{display:flex}
+.wa-dialog{position:relative;width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#fff;border-radius:14px;padding:22px 22px 20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.wa-dialog h2{margin:0 36px 12px 0;font-size:18px;font-weight:700;color:#0f2a4a}
+.wa-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:#0f2a4a;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+.wa-close:hover,.wa-close:focus-visible{background:#0d5be1;outline:2px solid #fff;outline-offset:2px}
+.wa-dialog label{display:block;font-weight:600;margin:4px 0}
+.wa-dialog textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;resize:vertical;min-height:110px}
+.wa-count{text-align:right;font-size:12px;color:#64748b;margin:3px 0 8px}
+.wa-note{padding:10px 12px;border-radius:8px;background:#f1f5f9;color:#334155}
+.wa-bad{background:#fef3c7;color:#92400e}.wa-bad p{margin:0 0 6px}
+.wa-link{font-weight:700;color:#0d5be1;text-decoration:underline}
+.wa-err{color:#b91c1c;font-size:13px;margin-bottom:8px}
+.wa-go{width:100%;border:0;border-radius:8px;padding:11px;background:#25d366;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.wa-go:hover:not(:disabled){background:#1ebe5a}
+.wa-go:disabled{background:#cbd5e1;cursor:not-allowed}
+.wa-hint{font-size:12px;color:#64748b;margin:8px 0 0}
+@media(max-width:560px){.wa-fab{right:14px;bottom:76px;width:48px;height:48px}.wa-dialog{padding:18px 16px}}
+@media print{.wa-fab,#waModal{display:none}}
+</style>
+<script>
+(function(){
+  var MAX=1000;
+  /*BUILD*/
+  function waBuildUrl(number,message){
+    var url='https://wa.me/'+number;
+    if(String(message).trim()!=='')url+='?text='+encodeURIComponent(message);
+    return url;
+  }
+  /*END*/
+  var fab=document.getElementById('waFab'),modal=document.getElementById('waModal');
+  var closeBtn=document.getElementById('waClose'),loading=document.getElementById('waLoading');
+  var bad=document.getElementById('waUnavailable'),badText=document.getElementById('waUnavailableText');
+  var form=document.getElementById('waForm'),ta=document.getElementById('waMessage');
+  var count=document.getElementById('waCount'),go=document.getElementById('waGo'),err=document.getElementById('waError');
+  var number=null;
+  function setCount(){count.textContent=ta.value.length;}
+  function show(state){loading.hidden=state!=='loading';bad.hidden=state!=='bad';form.hidden=state!=='ok';}
+  function load(){
+    number=null;go.disabled=true;show('loading');
+    fetch('{% url "web:whatsapp_resolve" %}',{credentials:'same-origin',headers:{'Accept':'application/json'}})
+      .then(function(r){if(!r.ok)throw new Error('http');return r.json();})
+      .then(function(d){
+        if(d&&d.available&&/^[0-9]{8,15}$/.test(d.number||'')){number=d.number;go.disabled=false;show('ok');ta.focus();}
+        else{if(d&&d.message)badText.textContent=d.message;show('bad');}
+      })
+      .catch(function(){show('bad');});
+  }
+  function open(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('wa-open');err.hidden=true;load();}
+  function close(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('wa-open');fab.focus();}
+  fab.addEventListener('click',open);
+  closeBtn.addEventListener('click',close);
+  modal.addEventListener('click',function(e){if(e.target===modal)close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('open'))close();});
+  ta.addEventListener('input',setCount);setCount();
+  go.addEventListener('click',function(){
+    if(!number)return;
+    if(ta.value.length>MAX){err.textContent='Message must be '+MAX+' characters or fewer.';err.hidden=false;return;}
+    err.hidden=true;
+    window.open(waBuildUrl(number,ta.value),'_blank','noopener');
+  });
+})();
+</script>

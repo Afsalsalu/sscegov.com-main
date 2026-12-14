@@ -2,66 +2,93 @@
 
 {% load static %}
 
-{% block content %} 
+{% block content %}
 
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<style>
+.ocl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.ocl-search{display:flex;gap:8px;flex:1 1 280px;max-width:460px}
+.ocl-search input{flex:1;padding:8px 12px;border:1px solid #bcc9de;border-radius:8px;background:#fff}
+.ocl-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;border:1px solid #0d5be1;background:#0d5be1;color:#fff;text-decoration:none;cursor:pointer;font-size:14px}
+.ocl-btn:hover{background:#0a4cc0;color:#fff}.ocl-btn.light{background:#fff;color:#0d5be1}.ocl-btn.light:hover{background:#eaf2ff;color:#0a4cc0}
+.ocl-btn.danger{border-color:#bd2130;color:#bd2130;background:#fff}.ocl-btn.danger:hover{background:#bd2130;color:#fff}
+.ocl-msg{padding:10px 14px;border-radius:8px;margin-bottom:12px;background:#e7f6ec;border:1px solid #2e8b57;color:#1d6b3f}
+.ocl-msg.err{background:#fdecea;border-color:#d00000;color:#a30000}
+/* at most 4 per row on desktop, 3 on tablet, 2 on phones */
+.ocl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(200px,calc((100% - 42px)/4)),1fr));gap:14px}
+@media(max-width:560px){.ocl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:340px){.ocl-grid{grid-template-columns:1fr}}
+.ocl-card{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #d6e3f8;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(16,42,86,.07)}
+.ocl-thumb{position:relative;aspect-ratio:16/9;width:100%;border:0;padding:0;background:#12213f;cursor:pointer;display:block}
+.ocl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ocl-thumb .pl{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,25,55,.3);color:#fff;font-size:24px}
+.ocl-thumb[disabled]{cursor:not-allowed}.ocl-thumb[disabled] .pl{display:none}
+.ocl-thumb:focus-visible{outline:3px solid #0d5be1;outline-offset:-3px}
+.ocl-body{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.ocl-body h3{margin:0;font-size:14px;line-height:1.3;font-weight:700;color:#102a56;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ocl-badge{align-self:flex-start;font-size:11px;line-height:1.5;padding:0 8px;border-radius:12px;background:#eaf2ff;color:#0d5be1;font-weight:600}
+.ocl-badge.up{background:#e7f6ec;color:#1d6b3f}.ocl-badge.old{background:#fff4d6;color:#7a5600}
+.ocl-dates{font-size:11px;color:#64748b;line-height:1.4}
+.ocl-actions{display:flex;flex-wrap:nowrap;gap:6px;margin-top:auto;padding-top:6px}
+.ocl-actions form{margin:0}
+.ocl-actions .ocl-btn{padding:3px 11px;font-size:12px;border-radius:6px;line-height:1.5}
+.ocl-empty{grid-column:1/-1;text-align:center;color:#64748b;padding:36px 10px}
+</style>
 
 <div class="relative min-h-screen group-data-[sidebar-size=sm]:min-h-sm">
   <div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)] pb-[calc(theme('spacing.header')_*_0.8)] px-4 group-data-[navbar=bordered]:pt-[calc(theme('spacing.header')_*_1.3)] group-data-[navbar=hidden]:pt-0 group-data-[layout=horizontal]:mx-auto group-data-[layout=horizontal]:max-w-screen-2xl group-data-[layout=horizontal]:px-0 group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:ltr:md:ml-auto group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:rtl:md:mr-auto group-data-[layout=horizontal]:md:pt-[calc(theme('spacing.header')_*_1.6)] group-data-[layout=horizontal]:px-3 group-data-[layout=horizontal]:group-data-[navbar=hidden]:pt-[calc(theme('spacing.header')_*_0.9)]">        
     <div class="container-fluid group-data-[content=boxed]:max-w-boxed mx-auto">
       <h4 class="py-4"></h4>
 
-      <form action="#!" class="mb-5">
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div class="relative lg:col-span-4 xl:col-span-3">
-            <input type="text" class="ltr:pl-8 rtl:pr-8 search form-input border-slate-200 dark:border-zink-500 focus:outline-none focus:border-custom-500 disabled:bg-slate-100 dark:disabled:bg-zink-600 disabled:border-slate-300 dark:disabled:border-zink-500 dark:disabled:text-zink-200 disabled:text-slate-500 dark:text-zink-100 dark:bg-zink-700 dark:focus:border-custom-800 placeholder:text-slate-400 dark:placeholder:text-zink-200" placeholder="Search for name, email, phone number etc..." autocomplete="off">
-            <i data-lucide="search" class="inline-block size-4 absolute ltr:left-2.5 rtl:right-2.5 top-2.5 text-slate-500 dark:text-zink-200 fill-slate-100 dark:fill-zink-600"></i>
-          </div>
-          <div class="lg:col-span-3 lg:col-start-10">
-            <div class="flex gap-2 lg:justify-end">
-              <a href="{% url 'web:add_online_class' %}">
-                <button data-modal-target="addUserModal" type="button" class="text-white btn bg-custom-500 border-custom-500 hover:text-white hover:bg-custom-600 hover:border-custom-600 focus:text-white focus:bg-custom-600 focus:border-custom-600 focus:ring focus:ring-custom-100 active:text-white active:bg-custom-600 active:border-custom-600 active:ring active:ring-custom-100 dark:ring-custom-400/20"><i data-lucide="plus" class="inline-block size-4"></i> <span class="align-middle">Add Class</span></button>
-              </a>
+      {% for message in messages %}<div class="ocl-msg{% if 'error' in message.tags %} err{% endif %}" role="status">{{ message }}</div>{% endfor %}
+
+      <div class="ocl-bar">
+        <form method="get" class="ocl-search" role="search">
+          <input type="search" name="q" value="{{ q }}" placeholder="Search by class title" aria-label="Search by class title">
+          <button type="submit" class="ocl-btn light">Search</button>
+          {% if q %}<a href="{% url 'web:onlineclass_list' %}" class="ocl-btn light">Reset</a>{% endif %}
+        </form>
+        <a href="{% url 'web:add_online_class' %}" class="ocl-btn">+ Add New Class</a>
+      </div>
+
+      <div class="ocl-grid">
+        {% for c in onlineclass %}
+        <article class="ocl-card">
+          <button type="button" class="ocl-thumb" data-oc-play data-id="{{ c.pk }}"
+            data-type="{{ c.video_type }}" data-yt="{{ c.youtube_video_id }}"
+            {% if c.video_type == "upload" %}data-src="{% url 'web:online_class_video' c.pk %}"{% endif %}
+            data-title="{{ c.title }}" data-desc="{{ c.description|default_if_none:'' }}"
+            aria-label="Preview {{ c.title }}"{% if not c.has_video %} disabled{% endif %}>
+            {% if c.thumbnail %}<img src="{{ c.thumbnail.url }}" alt="" loading="lazy">{% endif %}
+            <span class="pl" aria-hidden="true">&#9654;</span>
+          </button>
+          <div class="ocl-body">
+            <h3>{{ c.title }}</h3>
+            {% if c.video_type == "youtube" %}<span class="ocl-badge">YouTube</span>
+            {% elif c.video_type == "upload" %}<span class="ocl-badge up">Uploaded Video</span>
+            {% elif c.class_video_link %}<span class="ocl-badge old" title="Edit this class to choose a video type">Legacy link</span>
+            {% else %}<span class="ocl-badge old">No video</span>{% endif %}
+            <div class="ocl-dates">Created: {{ c.created_at|date:"M d, Y H:i" }}<br>Updated: {{ c.updated_at|date:"M d, Y H:i" }}</div>
+            <div class="ocl-actions">
+              {% if c.has_video %}
+              <button type="button" class="ocl-btn light" data-oc-play data-id="{{ c.pk }}"
+                data-type="{{ c.video_type }}" data-yt="{{ c.youtube_video_id }}"
+                {% if c.video_type == "upload" %}data-src="{% url 'web:online_class_video' c.pk %}"{% endif %}
+                data-title="{{ c.title }}" data-desc="{{ c.description|default_if_none:'' }}">Preview</button>
+              {% endif %}
+              <a href="{% url 'web:edit_onlineclass' c.pk %}" class="ocl-btn light">Edit</a>
+              <form method="post" action="{% url 'web:delete_onlineclass' c.pk %}" onsubmit="return confirm('Delete this class?');">
+                {% csrf_token %}<button type="submit" class="ocl-btn danger">Delete</button>
+              </form>
             </div>
           </div>
-        </div>
-      </form>
-      <div class="grid grid-cols-1 gap-x-4 xl:grid-cols-2">
-        <div>
-
-      {% for c in onlineclass %}
-      <div class="card">
-        <div class="card-body">
-          <h6 class="mb-4 text-15">{{ c.title }}</h6>
-          <iframe class="w-full rounded-md aspect-video" src="{{ c.class_video_link }}"></iframe>
-        </div>
-        <div class="relative">
-          <button type="button" class="flip flex items-center justify-center size-[37.5px] p-0 text-white btn bg-custom-500 border-custom-500 hover:text-white hover:bg-custom-600 hover:border-custom-600 focus:text-white focus:bg-custom-600 focus:border-custom-600 focus:ring focus:ring-custom-100 active:text-white active:bg-custom-600 active:border-custom-600 active:ring active:ring-custom-100 dark:ring-custom-400/20"><i data-lucide="more-horizontal" class="size-4"></i></button>
-          <ul class="panel absolute z-50 hidden py-2 mt-1 ltr:text-left rtl:text-right list-none bg-white rounded-md shadow-md dropdown-menu min-w-[10rem] dark:bg-zink-600">
-            <li>
-              <a class="block px-4 py-1.5 text-base transition-all duration-200 ease-linear text-slate-600 dropdown-item hover:bg-slate-100 hover:text-slate-500 focus:bg-slate-100 focus:text-slate-500 dark:text-zink-100 dark:hover:bg-zink-500 dark:hover:text-zink-200 dark:focus:bg-zink-500 dark:focus:text-zink-200" href="{% url 'web:edit_onlineclass' c.id %}"><i data-lucide="file-edit" class="inline-block size-3 ltr:mr-1 rtl:ml-1"></i> <span class="align-middle">Edit</span></a>
-            </li>
-            <li>
-              <a class="block px-4 py-1.5 text-base transition-all duration-200 ease-linear text-slate-600 dropdown-item hover:bg-slate-100 hover:text-slate-500 focus:bg-slate-100 focus:text-slate-500 dark:text-zink-100 dark:hover:bg-zink-500 dark:hover:text-zink-200 dark:focus:bg-zink-500 dark:focus:text-zink-200" href="{% url 'web:delete_onlineclass' c.id %}"><i data-lucide="trash-2" class="inline-block size-3 ltr:mr-1 rtl:ml-1"></i> <span class="align-middle">Delete</span></a>
-            </li>
-          </ul>
-        </div>
+        </article>
+        {% empty %}
+        <div class="ocl-empty">{% if q %}No classes match &ldquo;{{ q }}&rdquo;.{% else %}No online classes have been added yet.{% endif %}</div>
+        {% endfor %}
       </div>
-    </div>
-      {% endfor %}
-      
-    </div>
-
     </div>
   </div>
 </div>
-  
-<script> 
-  $(document).ready(function(){
-    $(".flip").click(function(){
-      $(this).siblings(".panel").slideToggle("slow");
-    });
-  });
-</script>
 
+{% include "web/online_class/_player_modal.html" %}
 {% endblock %}

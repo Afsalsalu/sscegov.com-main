@@ -1,0 +1,18 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/whatsapp/_open.html" %}
+<div class="eq-bar"><div><h1>WhatsApp Contact Management</h1><div class="sub">State-wise WhatsApp numbers shown to centres. A state can have only one active contact.</div></div>
+<a class="eq-btn" href="{% url 'web:whatsapp_add' %}">+ Add Contact</a></div>
+{% include "web/whatsapp/_state_warning.html" %}
+<div class="tw"><table><thead><tr><th>Label</th><th>WhatsApp Number</th><th>Assigned States</th><th>Status</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody>
+{% for c in contacts %}<tr>
+<td><strong>{{ c.label }}</strong></td><td>+{{ c.whatsapp_number }}</td>
+<td>{% if c.state_names %}{{ c.state_names|join:", " }}{% else %}<em>None</em>{% endif %}</td>
+<td><span class="eq-badge {{ c.status|lower }}">{{ c.status }}</span></td>
+<td>{{ c.created_at|date:"d M Y" }}</td><td>{{ c.updated_at|date:"d M Y, H:i" }}</td>
+<td style="white-space:nowrap"><a class="eq-btn sec sm" href="{% url 'web:whatsapp_edit' c.pk %}">Edit</a>
+<form method="post" action="{% url 'web:whatsapp_toggle' c.pk %}" style="display:inline">{% csrf_token %}
+{% if c.is_active %}<input type="hidden" name="action" value="deactivate"><button class="eq-btn sm danger" type="submit">Deactivate</button>
+{% else %}<input type="hidden" name="action" value="activate"><button class="eq-btn sm" type="submit">Activate</button>{% endif %}</form></td></tr>
+{% empty %}<tr><td colspan="7">No WhatsApp contacts yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "web/whatsapp/_close.html" %}{% endblock %}

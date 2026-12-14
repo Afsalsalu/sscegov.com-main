@@ -1,0 +1,9 @@
+<div class="eq-card" id="stateWarning">
+  <strong>States Without Active WhatsApp Contact</strong>
+  {% if missing %}
+  <p class="sub" style="margin:4px 0 8px">Centres in these states cannot use WhatsApp support yet.</p>
+  <div class="tw"><table><thead><tr><th>State Name</th><th>Number of Centres</th></tr></thead><tbody>
+  {% for state, count in missing %}<tr><td>{{ state.state_name }}</td><td>{{ count }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="sub" style="margin:6px 0 0">Every state that has centres has an active WhatsApp contact.</p>{% endif %}
+</div>

@@ -1,0 +1,45 @@
+{% load static %}
+<style>
+.eq{max-width:1100px;margin:0 auto;padding:18px 4px 40px;font-size:14px;color:#1e293b}
+.eq h1{font-size:22px;font-weight:700;margin:0 0 4px;color:#0f2a4a}
+.eq .sub{color:#64748b;margin-bottom:16px}
+.eq-card{background:#fff;border:1px solid #dbe5f1;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px rgba(15,42,74,.05)}
+.eq-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.eq-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid #0d5be1;background:#0d5be1;color:#fff;font-weight:600;cursor:pointer;text-decoration:none;font-size:14px}
+.eq-btn:hover{background:#0a49b8;color:#fff}
+.eq-btn.sec{background:#fff;color:#0d5be1}
+.eq-btn.sec:hover{background:#eef4ff;color:#0a49b8}
+.eq-btn.sm{padding:4px 10px;font-size:12px}
+.eq input[type=text],.eq input[type=email],.eq input[type=search],.eq select,.eq textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;color:#1e293b}
+.eq textarea{resize:vertical}
+.eq label{font-weight:600;display:block;margin:10px 0 4px}
+.eq .err{color:#b91c1c;font-size:13px;margin-top:3px}
+.eq .inv{border-color:#dc2626!important}
+.eq table{width:100%;border-collapse:collapse;background:#fff}
+.eq th{background:#007A9B;color:#fff;text-align:left;padding:9px 12px;font-weight:600;white-space:nowrap}
+.eq td{padding:9px 12px;border-bottom:1px solid #e5edf6;vertical-align:top;overflow-wrap:anywhere}
+.eq .tw{overflow-x:auto;border-radius:10px;border:1px solid #dbe5f1}
+.eq-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#e2e8f0;color:#334155;white-space:nowrap}
+.eq-badge.new{background:#dbeafe;color:#1d4ed8}.eq-badge.open{background:#fef3c7;color:#92400e}
+.eq-badge.in_progress{background:#e0e7ff;color:#4338ca}.eq-badge.waiting_centre{background:#ffedd5;color:#c2410c}
+.eq-badge.resolved{background:#dcfce7;color:#166534}.eq-badge.closed{background:#e2e8f0;color:#475569}
+.eq-badge.sent{background:#dcfce7;color:#166534}.eq-badge.failed{background:#fee2e2;color:#b91c1c}
+.eq-badge.skipped{background:#fef3c7;color:#92400e}.eq-badge.pending{background:#e2e8f0;color:#475569}
+.eq-msgs{display:flex;flex-direction:column;gap:12px}
+.eq-msg{max-width:85%;border-radius:12px;padding:10px 14px;border:1px solid #dbe5f1;background:#fff}
+.eq-msg.centre{align-self:flex-start;background:#f1f5f9}
+.eq-msg.admin{align-self:flex-end;background:#e8f1ff;border-color:#bcd3f7}
+.eq-msg .meta{font-size:12px;color:#64748b;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.eq-msg .txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.eq-flash{padding:10px 14px;border-radius:8px;margin-bottom:12px;border:1px solid}
+.eq-flash.success{background:#dcfce7;border-color:#86efac;color:#166534}
+.eq-flash.error{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.eq-flash.warning,.eq-flash.info{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.eq-note{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:9px 12px;margin-bottom:14px}
+.eq-pager{display:flex;gap:8px;align-items:center;margin-top:12px}
+@media(max-width:640px){.eq-msg{max-width:100%}}
+.wa-states{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.wa-st{display:flex;gap:8px;align-items:flex-start;border:1px solid #dbe5f1;border-radius:8px;padding:8px 10px;background:#fff}.wa-st input{margin-top:3px}.wa-st small{display:block;color:#b45309}.eq-badge.draft{background:#fef3c7;color:#92400e}.eq-badge.active{background:#dcfce7;color:#166534}.eq-badge.inactive{background:#e2e8f0;color:#475569}.eq-btn.danger{background:#dc2626;border-color:#dc2626}.eq-btn.danger:hover{background:#b91c1c}</style>
+<div class="relative min-h-screen">
+<div class="group-data-[sidebar-size=lg]:ltr:md:ml-vertical-menu group-data-[sidebar-size=lg]:rtl:md:mr-vertical-menu group-data-[sidebar-size=md]:ltr:ml-vertical-menu-md group-data-[sidebar-size=md]:rtl:mr-vertical-menu-md group-data-[sidebar-size=sm]:ltr:ml-vertical-menu-sm group-data-[sidebar-size=sm]:rtl:mr-vertical-menu-sm pt-[calc(theme('spacing.header')_*_1)] pb-[calc(theme('spacing.header')_*_0.8)] px-4 group-data-[navbar=bordered]:pt-[calc(theme('spacing.header')_*_1.3)] group-data-[navbar=hidden]:pt-0 group-data-[layout=horizontal]:mx-auto group-data-[layout=horizontal]:max-w-screen-2xl group-data-[layout=horizontal]:px-0 group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:ltr:md:ml-auto group-data-[layout=horizontal]:group-data-[sidebar-size=lg]:rtl:md:mr-auto group-data-[layout=horizontal]:md:pt-[calc(theme('spacing.header')_*_1.6)] group-data-[layout=horizontal]:px-3 group-data-[layout=horizontal]:group-data-[navbar=hidden]:pt-[calc(theme('spacing.header')_*_0.9)]">
+<div class="container-fluid mx-auto"><div class="eq">
+{% for m in messages %}<div class="eq-flash {{ m.tags }}" role="alert">{{ m }}</div>{% endfor %}

@@ -68,6 +68,7 @@ MIDDLEWARE = [
     # 'web.middleware.SingleSessionMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'web.middleware_login_activity.CentreLoginActivityMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     #  'web.middleware.ContentSecurityPolicyMiddleware',
     # 'axes.middleware.AxesMiddleware',
@@ -238,6 +239,12 @@ EMAIL_HOST_USER = config("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD")
 
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
+# Enquiry module e-mail notifications. Temporarily OFF; set
+# ENQUIRY_EMAIL_NOTIFICATIONS_ENABLED=True in .env to re-enable.
+ENQUIRY_EMAIL_NOTIFICATIONS_ENABLED = config(
+    "ENQUIRY_EMAIL_NOTIFICATIONS_ENABLED", default=False, cast=bool
+)
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
 

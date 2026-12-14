@@ -61,6 +61,49 @@
                         <div class="form-group"></div>
 
                       </div>
+                    {% if form.non_field_errors %}<div class="error" role="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+
+                    <div class="svc-details">
+                      <h6 class="svc-details-title">Service Details <small>(optional)</small></h6>
+
+                      <div class="svc-block">
+                        <label for="{{ form.cover_image.id_for_label }}">Cover Image <small>(JPG, PNG or WEBP, max 5 MB)</small></label>
+                        {{ form.cover_image }}
+                        {% if form.cover_image.errors %}<span class="error">{{ form.cover_image.errors|striptags }}</span>{% endif %}
+                        <div class="svc-cover-preview" id="coverPreviewBox" {% if not form.instance.cover_image %}hidden{% endif %}>
+                          <img id="coverPreview" alt="Cover image preview" {% if form.instance.cover_image %}src="{{ form.instance.cover_image.url }}"{% endif %}>
+                        </div>
+                        {% if form.instance.cover_image %}
+                        <label class="svc-inline"><input type="checkbox" name="remove_cover_image" id="removeCover"> Remove current cover image</label>
+                        {% endif %}
+                      </div>
+
+                      <div class="svc-block">
+                        <label for="{{ form.description.id_for_label }}">Description</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}<span class="error">{{ form.description.errors|striptags }}</span>{% endif %}
+                        <small>Plain text. Line breaks and paragraphs are preserved.</small>
+                      </div>
+
+                      <div class="svc-block">
+                        <label>How to Do &ndash; Step-by-Step Instructions</label>
+                        <ol id="stepList" class="svc-steps">
+                          {% for step in steps %}
+                          <li class="svc-step">
+                            <span class="svc-step-no"></span>
+                            <textarea name="steps" rows="2" maxlength="500" placeholder="Describe this step">{{ step }}</textarea>
+                            <span class="svc-step-ctl">
+                              <button type="button" data-act="up" title="Move up" aria-label="Move step up">&#9650;</button>
+                              <button type="button" data-act="down" title="Move down" aria-label="Move step down">&#9660;</button>
+                              <button type="button" data-act="del" title="Remove step" aria-label="Remove step" class="svc-del">&times;</button>
+                            </span>
+                          </li>
+                          {% endfor %}
+                        </ol>
+                        <button type="button" id="addStep" class="svc-add">+ Add Step</button>
+                      </div>
+                    </div>
+
                     <button type="submit" class="buttonF">Save</button>
                 </form>
               </div><!-- END GRID -->
@@ -69,5 +112,57 @@
 
     </div>
 </div>
+
+<style>
+.svc-details{margin:18px 0;padding:14px;border:1px dashed #b98a3e;border-radius:8px;background:#fff8ec}
+.svc-details-title{font-weight:700;margin-bottom:10px}
+.svc-block{margin-bottom:14px}
+.svc-block label{display:block;font-weight:600;margin-bottom:4px}
+.svc-block textarea,.svc-block input[type=file]{width:100%}
+.svc-inline{display:inline-flex!important;gap:6px;align-items:center;font-weight:400!important}
+.svc-cover-preview{margin-top:8px}.svc-cover-preview img{max-width:100%;max-height:200px;border-radius:6px;border:1px solid #ddd}
+.svc-steps{list-style:none;padding:0;margin:0 0 8px}
+.svc-step{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.svc-step-no{flex:0 0 26px;height:26px;border-radius:50%;background:#0069d9;color:#fff;text-align:center;line-height:26px;font-size:13px;margin-top:4px}
+.svc-step textarea{flex:1;padding:6px;border:1px solid #bbb;border-radius:4px}
+.svc-step-ctl{display:flex;flex-direction:column;gap:2px}
+.svc-step-ctl button,.svc-add{border:1px solid #bbb;background:#fff;border-radius:4px;padding:0 7px;cursor:pointer;font-size:12px;line-height:20px}
+.svc-add{padding:5px 12px;font-size:13px;background:#0069d9;color:#fff;border-color:#0069d9}
+.svc-del{color:#bd2130}
+@media(max-width:576px){.svc-step{flex-wrap:wrap}.svc-step textarea{flex:1 1 70%}}
+</style>
+<script>
+(function(){
+  var list=document.getElementById('stepList');
+  function renumber(){list.querySelectorAll('.svc-step').forEach(function(li,i){li.querySelector('.svc-step-no').textContent=i+1;});}
+  function addStep(text){
+    var li=document.createElement('li');li.className='svc-step';
+    li.innerHTML='<span class="svc-step-no"></span><textarea name="steps" rows="2" maxlength="500" placeholder="Describe this step"></textarea>'+
+      '<span class="svc-step-ctl"><button type="button" data-act="up" title="Move up" aria-label="Move step up">&#9650;</button>'+
+      '<button type="button" data-act="down" title="Move down" aria-label="Move step down">&#9660;</button>'+
+      '<button type="button" data-act="del" title="Remove step" aria-label="Remove step" class="svc-del">&times;</button></span>';
+    li.querySelector('textarea').value=text||'';
+    list.appendChild(li);renumber();return li;
+  }
+  document.getElementById('addStep').addEventListener('click',function(){addStep().querySelector('textarea').focus();});
+  list.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-act]');if(!b)return;
+    var li=b.closest('.svc-step'),act=b.dataset.act;
+    if(act==='del')li.remove();
+    else if(act==='up'&&li.previousElementSibling)list.insertBefore(li,li.previousElementSibling);
+    else if(act==='down'&&li.nextElementSibling)list.insertBefore(li.nextElementSibling,li);
+    renumber();
+  });
+  renumber();
+  var input=document.getElementById('{{ form.cover_image.id_for_label }}');
+  var box=document.getElementById('coverPreviewBox'),img=document.getElementById('coverPreview');
+  input.addEventListener('change',function(){
+    var f=input.files[0];if(!f)return;
+    if(!/\.(jpe?g|png|webp)$/i.test(f.name)||f.size>5*1024*1024){
+      alert('Cover image must be JPG, PNG or WEBP and 5 MB or smaller.');input.value='';return;}
+    img.src=URL.createObjectURL(f);box.hidden=false;
+  });
+})();
+</script>
 
 {% endblock %}

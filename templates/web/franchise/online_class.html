@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block icon %}play-circle{% endblock %}
-{% block title %}Online Class{% endblock %}
-{% block subtitle %}Attend and learn from SSC online classes.{% endblock %}
-{% block search %}Search online class...{% endblock %}
+{% block title %}Online Classes{% endblock %}
+{% block subtitle %}Watch tutorials and learn step by step.{% endblock %}
+{% block search %}Search classes by title...{% endblock %}
 {% block total %}Total Classes: {{ onlineclass|length }}{% endblock %}
 {% block art %}
 <circle cx="105" cy="55" r="19" fill="#3b82f6"/>
@@ -14,36 +14,65 @@
 <path d="M178 15 V36" stroke="#1d2f55" stroke-width="3"/>
 {% endblock %}
 
+{% block filters %}
+<style>
+.oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;padding-top:18px}
+.oc-card{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;text-align:left;min-width:0;background:#fff;border:1px solid #d7e5fa;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(16,42,86,.07);transition:transform .18s,box-shadow .18s}
+.oc-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(13,91,225,.16)}
+.oc-card[hidden]{display:none}
+.oc-thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;background:#12213f;cursor:pointer;overflow:hidden}
+.oc-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.oc-thumb .oc-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(10,25,55,.05),rgba(10,25,55,.45))}
+.oc-thumb .oc-play i{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.95);color:#0d5be1;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.oc-thumb .oc-play svg{width:26px;height:26px;margin-left:3px}
+.oc-thumb:focus-visible{outline:3px solid #0d5be1;outline-offset:-3px}
+.oc-body{display:flex;flex-direction:column;gap:6px;flex:1;padding:14px 16px 16px}
+.oc-body h2{margin:0;font-size:16px;line-height:1.35;font-weight:700;color:#102a56;overflow-wrap:anywhere}
+.oc-body p{margin:0;font-size:14px;color:#64748b;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.oc-body .rs-btn{margin-top:auto;width:100%}
+.oc-body .rs-btn:focus-visible{outline:3px solid #99c2f0;outline-offset:2px}
+@media(max-width:640px){.oc-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
 {% block rows %}
+<div class="oc-grid">
 {% for c in onlineclass %}
-<article class="rs-card" data-search="{{ c.title }} {{ c.description|default_if_none:'' }}">
-  <button type="button" class="rs-thumb" aria-label="Play {{ c.title }}"{% if c.class_video_link %} data-play{% else %} disabled{% endif %}>
-    <img src="{% if c.thumbnail %}{{ c.thumbnail.url }}{% else %}{% static 'web/images/i2.webp' %}{% endif %}" alt="">
-    <span><i data-lucide="play-circle"></i></span>
+<article class="oc-card rs-card" data-search="{{ c.title }}">
+  <button type="button" class="oc-thumb" data-oc-play data-id="{{ c.pk }}"
+    data-type="{{ c.video_type }}" data-yt="{{ c.youtube_video_id }}"
+    {% if c.video_type == "upload" %}data-src="{% url 'web:online_class_video' c.pk %}"{% endif %}
+    data-title="{{ c.title }}" data-desc="{{ c.description|default_if_none:'' }}"
+    aria-label="Play {{ c.title }}"{% if not c.has_video %} disabled{% endif %}>
+    <img src="{% if c.thumbnail %}{{ c.thumbnail.url }}{% else %}{% static 'web/images/i2.webp' %}{% endif %}" alt="" loading="lazy">
+    {% if c.has_video %}<span class="oc-play"><i><i data-lucide="play"></i></i></span>{% endif %}
   </button>
-  <div class="rs-info">
+  <div class="oc-body">
     <h2>{{ c.title }}</h2>
     {% if c.description %}<p>{{ c.description }}</p>{% endif %}
-    <div class="rs-meta"><span><i data-lucide="calendar"></i>{{ c.created_at|date:"M d, Y" }}</span></div>
+    {% if c.has_video %}
+    <button type="button" class="rs-btn" data-oc-play data-id="{{ c.pk }}"
+      data-type="{{ c.video_type }}" data-yt="{{ c.youtube_video_id }}"
+      {% if c.video_type == "upload" %}data-src="{% url 'web:online_class_video' c.pk %}"{% endif %}
+      data-title="{{ c.title }}" data-desc="{{ c.description|default_if_none:'' }}"><i data-lucide="play-circle"></i>Watch Video</button>
+    {% else %}
+    <span class="rs-btn rs-off">Video not available</span>
+    {% endif %}
   </div>
-  {% if c.class_video_link %}
-  <a class="rs-btn video" href="{{ c.class_video_link }}"><i data-lucide="play-circle"></i>Watch Now</a>
-  {% else %}
-  <span class="rs-btn rs-off">No video yet</span>
-  {% endif %}
 </article>
 {% empty %}
-<div class="st-empty"><strong>Coming Soon</strong> We are working on getting this content ready for you. Please check back later!</div>
+<div class="st-empty" style="grid-column:1/-1"><strong>No classes available yet.</strong> Please check back later.</div>
 {% endfor %}
+</div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'web/libs/glightbox/js/glightbox.min.js' %}"></script>
-<script src="{% static 'web/js/pages/plugins-lightbox.init.js' %}"></script>
+{% include "web/online_class/_player_modal.html" %}
 <script>
-  // The thumbnail opens the same player as the card's Watch Now link.
-  document.querySelectorAll(".rs-thumb[data-play]").forEach(function (thumb) {
-    thumb.addEventListener("click", function () { thumb.parentElement.querySelector("a.video").click(); });
-  });
+  // /franchise-dashboard/online-class/?watch=<id> (from the dashboard widget) opens that class
+  (function () {
+    var id = new URLSearchParams(location.search).get("watch");
+    if (id && /^\d+$/.test(id)) window.addEventListener("load", function () { window.ocOpenById(id); });
+  })();
 </script>
 {% endblock %}

@@ -4,6 +4,15 @@
 
 {% block content %}
 <link rel="stylesheet" href="{% static 'web/css/non.css' %}" />
+<style>
+.dl-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.dl-filters input,.dl-filters select{padding:7px 10px;border:1px solid #bbb;border-radius:5px;background:#fff;min-width:170px;flex:1 1 170px;max-width:260px}
+.dl-btn{padding:7px 16px;border-radius:5px;background:#007A9B;color:#fff;border:0;cursor:pointer;text-decoration:none}
+.dl-btn-light{background:#e9eef5;color:#234}
+.dl-msg{padding:10px 14px;border-radius:5px;margin-bottom:12px}.dl-msg-ok{background:#e7f6ec;border:1px solid #2e8b57;color:#1d6b3f}.dl-msg-err{background:#fdecea;border:1px solid #d00000;color:#a30000}
+.dl-assign{margin:4px 12px;font-size:.85em;overflow-wrap:anywhere}.dl-file{font-size:.8em;color:#666;margin:6px 8px 0;overflow-wrap:anywhere}
+.dl-empty{text-align:center;color:#666;padding:30px}
+</style>
 
 
 
@@ -17,6 +26,24 @@
                 
                  
             </div>
+            {% if messages %}
+            {% for message in messages %}
+            <div class="dl-msg {% if 'error' in message.tags %}dl-msg-err{% else %}dl-msg-ok{% endif %}" role="status">{{ message }}</div>
+            {% endfor %}
+            {% endif %}
+            <form method="get" class="dl-filters" aria-label="Filter download forms">
+                <input type="search" name="q" value="{{ f_q }}" placeholder="Search by form title" aria-label="Search by form title">
+                <select name="state" aria-label="Filter by state">
+                    <option value="">All states</option>
+                    {% for st in filter_states %}<option value="{{ st.pk }}"{% if f_state == st.pk|stringformat:"s" %} selected{% endif %}>{{ st.state_name }}</option>{% endfor %}
+                </select>
+                <select name="service" aria-label="Filter by service">
+                    <option value="">All services</option>
+                    {% for name in filter_services %}<option value="{{ name }}"{% if f_service|lower == name|lower %} selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="dl-btn">Filter</button>
+                {% if f_q or f_state or f_service %}<a href="{% url 'web:downloadform_list' %}" class="dl-btn dl-btn-light">Reset</a>{% endif %}
+            </form>
             <form action="#!" class="mb-5">
                 <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
 
@@ -41,6 +68,9 @@
                                 <h5 class="pt-2 hard">{{ download_form.title }}</h5>
                             </div>
                         </div>
+                          <p class="dl-file text-center" title="{{ download_form.pdf.name }}">{{ download_form.pdf.name|cut:"media/downloadform/" }}</p>
+                          <p class="dl-assign"><b>States:</b> {% if download_form.all_states %}All States{% else %}{% for st in download_form.states.all %}{{ st.state_name }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}{% endif %}</p>
+                          <p class="dl-assign"><b>Services:</b> {% if download_form.all_services %}All Services{% else %}{% for sv in download_form.services.all %}{{ sv.service_name }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}{% endif %}</p>
                           <h6 class="text-center pt-2 hard"> Created : {{ download_form.created_at }}</h6>
                           <h6 class="text-center pt-2 hard"> Updated : {{ download_form.updated_at }}</h6>
                           <h6 class="pt-2 hard"></h6>
@@ -50,6 +80,8 @@
                           <a href="{% url 'web:delete_downloadform' download_form.id %}" style="color: red; border: 1px solid red; border-radius: 5px; padding: 5px;"> Delete</a>
                         </div>
                       </div>
+                {% empty %}
+                <div class="col-span-12 dl-empty">{% if f_q or f_state or f_service %}No download forms match the selected filters.{% else %}No download forms have been added yet.{% endif %}</div>
                 {% endfor %}
         </div>
     </div>

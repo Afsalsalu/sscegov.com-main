@@ -1,0 +1,32 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<div class="eq-bar"><div><h1>{{ ticket.ticket_no }} &middot; {{ ticket.subject }}</h1>
+<div class="sub">{{ ticket.get_category_display }} &middot; {{ ticket.centre.centre_name|default:ticket.centre.name }} (ID {{ ticket.centre.pk }}) &middot; {{ ticket.centre.state }} {{ ticket.centre.district }} &middot; <span class="eq-badge {{ ticket.status }}">{{ ticket.get_status_display }}</span></div></div>
+<a class="eq-btn sec" href="{% url 'web:enquiry_admin_list' %}">All Tickets</a></div>
+{% if email_enabled and not centre_email %}<div class="eq-note">This centre has no registered email: replies are saved but cannot be emailed.</div>{% endif %}
+{% if email_enabled and not notify_email %}<div class="eq-note">Admin notification email is not configured. <a href="{% url 'web:enquiry_settings' %}">Configure it</a>.</div>{% endif %}
+<div class="eq-card"><div class="eq-msgs">
+{% for m in conversation %}<div class="eq-msg {{ m.sender_type }}">
+<div class="meta"><strong>{% if m.sender_type == 'admin' %}{{ m.sender_user.get_username|default:"Head Office" }} (Head Office){% else %}{{ ticket.centre.centre_name|default:ticket.centre.name }}{% endif %}</strong>
+<span>{{ m.created_at|date:"d M Y, H:i" }}</span>
+{% if email_enabled %}<span>Email {% if m.sender_type == 'admin' %}to centre{% else %}to admin{% endif %}: <span class="eq-badge {{ m.email_status }}">{{ m.get_email_status_display }}</span></span>
+{% if m.email_to %}<span>{{ m.email_to }}</span>{% endif %}{% endif %}
+{% if email_enabled and m.email_status == 'failed' or email_enabled and m.email_status == 'skipped' %}
+<form method="post" action="{% url 'web:enquiry_retry_email' ticket.pk m.pk %}" style="display:inline">{% csrf_token %}<button class="eq-btn sm" type="submit">Retry email</button></form>{% endif %}</div>
+{% if email_enabled and m.email_error %}<div class="err">{{ m.email_error }}</div>{% endif %}
+<div class="txt">{{ m.body }}</div></div>{% endfor %}
+</div></div>
+{% if ticket.is_closed %}<div class="eq-note">Ticket is closed. Change the status below to reopen it before replying.</div>
+{% else %}<form method="post" class="eq-card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="reply">
+<label for="id_body">Reply to centre</label>
+<textarea id="id_body" name="body" rows="4" maxlength="5000" class="{% if reply_form.body.errors %}inv{% endif %}" required>{{ reply_form.body.value|default:'' }}</textarea>
+{% for e in reply_form.body.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<div style="margin-top:12px"><button class="eq-btn" type="submit">Send Reply</button></div></form>{% endif %}
+<form method="post" class="eq-card">{% csrf_token %}<input type="hidden" name="action" value="status">
+<label for="id_status">Change status</label>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><select id="id_status" name="status" style="max-width:240px">{% for v, l in statuses %}<option value="{{ v }}" {% if ticket.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+<input type="text" name="note" maxlength="200" placeholder="Note (optional)" style="max-width:320px"><button class="eq-btn" type="submit">Update</button></div></form>
+<div class="eq-card"><strong>Status history</strong><div class="tw" style="margin-top:8px"><table><thead><tr><th>When</th><th>Change</th><th>By</th><th>Note</th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.changed_at|date:"d M Y, H:i" }}</td><td>{{ h.old_status|default:"—" }} &rarr; {{ h.new_status }}</td><td>{{ h.changed_by.get_username|default:"—" }}</td><td>{{ h.note }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% include "web/enquiry/_close.html" %}{% endblock %}

@@ -36,6 +36,10 @@
             top: 3px;
             left: 7px;
         }
+        .form-group .error { display: block; margin-top: 4px; font-size: 0.82em; color: #d00000; }
+        .form-error-banner { background: #fdecea; border: 1px solid #d00000; color: #a30000; padding: 10px 14px; border-radius: 5px; margin-bottom: 14px; }
+        .form-warn-banner { background: #fff4d6; border-color: #b58100; color: #7a5600; }
+        .form-group.has-error input, .form-group.has-error select, .form-group.has-error textarea { border: 1px solid #d00000 !important; }
         .input-group-append .btn {
             border: none;
             background: transparent;
@@ -52,9 +56,20 @@
                 <form method="post" enctype="multipart/form-data" id="add-centre-form">
                     {% csrf_token %}
 
+                {% if form.non_field_errors %}
+                <div class="form-error-banner" role="alert">
+                    {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% if reselect_files %}
+                <div class="form-error-banner form-warn-banner" role="status">
+                    Selected files cannot be kept by the browser. Please choose these again: {{ reselect_files|join:", " }}.
+                </div>
+                {% endif %}
+
                 <!-- Centre Owner Name and Mobile -->
                 <div class="form-row">
-                    <div class="form-group">
+                    <div class="form-group{% if form.owner_centre.errors %} has-error{% endif %}">
                         {{ form.owner_centre.label_tag }}
                         {{ form.owner_centre }}
                         {% if form.owner_centre.errors %}
@@ -371,11 +386,34 @@
         cancelButtonText: 'No, cancel!'
         }).then((result) => {
         if (result.isConfirmed) {
-            this.submit();  // Submit the form if the user confirms
+            var btn = document.getElementById('submit-button');
+            if (btn) { btn.disabled = true; }  // prevent duplicate submissions
+            document.getElementById('add-centre-form').submit();
         }
         });
     });
     </script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
+    <script>
+    (function () {
+        var form = document.getElementById('add-centre-form');
+        // Clear a field's error styling as soon as the user edits it
+        form.addEventListener('input', clearErr, true);
+        form.addEventListener('change', clearErr, true);
+        function clearErr(e) {
+            var g = e.target.closest('.form-group');
+            if (g && g.classList.contains('has-error')) {
+                g.classList.remove('has-error');
+                var m = g.querySelector('.error'); if (m) { m.remove(); }
+            }
+        }
+        // Scroll to the first invalid field after a failed submit
+        var first = form.querySelector('.form-group.has-error') || form.querySelector('.form-error-banner');
+        if (first) {
+            first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var f = first.querySelector('input,select,textarea'); if (f) { f.focus({ preventScroll: true }); }
+        }
+    })();
+    </script>
 
     {% endblock %}

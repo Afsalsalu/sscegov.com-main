@@ -1,0 +1,20 @@
+{% extends "web/franchise/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<h1>New Enquiry</h1>
+<p class="sub">Send a question or request to Head Office. You will be notified by email when we reply.</p>
+<form method="post" class="eq-card" novalidate>{% csrf_token %}
+  <label for="id_subject">Subject</label>
+  <input type="text" id="id_subject" name="subject" maxlength="200" value="{{ form.subject.value|default:'' }}" class="{% if form.subject.errors %}inv{% endif %}" required>
+  {% for e in form.subject.errors %}<div class="err">{{ e }}</div>{% endfor %}
+  <label for="id_category">Category</label>
+  <select id="id_category" name="category">{% for v, l in form.fields.category.choices %}<option value="{{ v }}" {% if form.category.value == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  {% for e in form.category.errors %}<div class="err">{{ e }}</div>{% endfor %}
+  <label for="id_message">Message</label>
+  <textarea id="id_message" name="message" rows="7" maxlength="5000" class="{% if form.message.errors %}inv{% endif %}" required>{{ form.message.value|default:'' }}</textarea>
+  {% for e in form.message.errors %}<div class="err">{{ e }}</div>{% endfor %}
+  <div style="margin-top:14px;display:flex;gap:10px">
+    <button type="submit" class="eq-btn">Submit Enquiry</button>
+    <a class="eq-btn sec" href="{% url 'web:enquiry_my_tickets' %}">My Tickets</a>
+  </div>
+</form>
+{% include "web/enquiry/_close.html" %}{% endblock %}

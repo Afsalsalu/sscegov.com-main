@@ -24,6 +24,7 @@
           <i data-lucide="search"></i>
           <input id="searchInput" type="text" placeholder="Search for state name..." aria-label="Search for state name" autocomplete="off">
         </div>
+        {% if my_state %}<div class="st-navs"><a class="st-navbtn st-navbtn-solid" href="{% url 'web:my_state_services' %}"><i data-lucide="map-pin"></i>My State Services</a></div>{% endif %}
         <span class="st-total">Total States: {{ states|length }}</span>
       </div>
 

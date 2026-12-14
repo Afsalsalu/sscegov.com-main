@@ -13,7 +13,7 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from .models import (Banner, CentreUserAccount, Department, Employee, HeadOffice,Table_Accountsmaster,Table_Companydetailsmaster,
-                     KeralaSubCentre, State)
+                     KeralaSubCentre, State, StateService, AddState, DownloadForm, OnlineClass)
 
 User = get_user_model()
 
@@ -145,48 +145,135 @@ class CentreUserForm(forms.ModelForm):
             # "longitude": forms.TextInput(attrs={"placeholder": "Enter longitude"}),
         }
 
+    IMAGE_FIELDS = (
+        "photo", "aadhaar_front_side_uploading", "aadhaar_back_side_uploading",
+        "pan_card_uploading", "sign_uploading", "another_document",
+    )
+    IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "webp", "gif", "bmp")
+    IMAGE_MAX_BYTES = 10 * 1024 * 1024
+    PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
+
+    # field -> (required message, invalid-value message)
+    FRIENDLY_MESSAGES = {
+        "owner_centre": ("Owner centre is required.", None),
+        "mobile": ("Mobile number is required.", "Enter a valid mobile number."),
+        "alternative_mobile": (None, "Enter a valid mobile number."),
+        "aadhaar_number": ("Aadhaar number is required.", "Enter a valid Aadhaar number."),
+        "email": ("Email is required.", "Enter a valid email address."),
+        "centre_email": (None, "Enter a valid email address."),
+        "centre_phone_number": ("Centre phone number is required.", "Enter a valid phone number."),
+        "state": ("State is required.", "Select a valid state."),
+        "location": ("Location is required.", None),
+        "pin_code": (None, "Enter a valid PIN code."),
+    }
+
     def __init__(self, *args, **kwargs):
-        request = kwargs.pop("request", None)
+        kwargs.pop("request", None)
         super().__init__(*args, **kwargs)
+        for name, (required_msg, invalid_msg) in self.FRIENDLY_MESSAGES.items():
+            field = self.fields.get(name)
+            if field is None:
+                continue
+            if required_msg:
+                field.error_messages["required"] = required_msg
+            if invalid_msg:
+                field.error_messages["invalid"] = invalid_msg
+        for name in self.IMAGE_FIELDS:
+            self.fields[name].error_messages["invalid_image"] = "Please upload a valid image."
+            self.fields[name].error_messages["invalid"] = "Please upload a valid image."
+
+    def _changed(self, name):
+        """True for a new record, or when the user edited this field (so legacy
+        values on existing centres never block an unrelated edit)."""
+        return not self.instance.pk or name in self.changed_data
+
+    def _clean_image(self, name):
+        image = self.cleaned_data.get(name)
+        if image and hasattr(image, "content_type"):  # fresh upload only
+            ext = image.name.rsplit(".", 1)[-1].lower() if "." in image.name else ""
+            if ext not in self.IMAGE_EXTENSIONS:
+                raise ValidationError("Upload a JPG, PNG or WEBP image.")
+            if image.size > self.IMAGE_MAX_BYTES:
+                raise ValidationError("Image must be 10 MB or smaller.")
+        return image
+
+    def clean_photo(self):
+        return self._clean_image("photo")
+
+    def clean_aadhaar_front_side_uploading(self):
+        return self._clean_image("aadhaar_front_side_uploading")
+
+    def clean_aadhaar_back_side_uploading(self):
+        return self._clean_image("aadhaar_back_side_uploading")
+
+    def clean_pan_card_uploading(self):
+        return self._clean_image("pan_card_uploading")
+
+    def clean_sign_uploading(self):
+        return self._clean_image("sign_uploading")
+
+    def clean_another_document(self):
+        return self._clean_image("another_document")
 
     def clean_mobile(self):
         mobile = self.cleaned_data.get("mobile")
+        if mobile is None:
+            return mobile
         if len(str(mobile)) != 10:
-            raise ValidationError("Mobile number must be 10 digits long.")
+            raise ValidationError("Enter a valid mobile number.")
+        if self._changed("mobile") and CentreUserAccount.objects.filter(
+            mobile=mobile
+        ).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("This mobile number is already in use.")
         return mobile
 
     def clean_alternative_mobile(self):
         alternative_mobile = self.cleaned_data.get("alternative_mobile")
         if alternative_mobile and len(str(alternative_mobile)) != 10:
-            raise ValidationError("Alternative mobile number must be 10 digits long.")
+            raise ValidationError("Enter a valid mobile number.")
         return alternative_mobile
 
     def clean_aadhaar_number(self):
         aadhaar_number = self.cleaned_data.get("aadhaar_number")
-        if aadhaar_number and len(str(aadhaar_number)) != 12:
-            raise ValidationError("Aadhaar number must be 12 digits long.")
+        if aadhaar_number is not None and len(str(aadhaar_number)) != 12:
+            raise ValidationError("Enter a valid Aadhaar number.")
         return aadhaar_number
 
+    def clean_pan_card_number(self):
+        pan = (self.cleaned_data.get("pan_card_number") or "").strip().upper()
+        if pan and self._changed("pan_card_number") and not self.PAN_RE.match(pan):
+            raise ValidationError("Enter a valid PAN number.")
+        return pan or None
+
     def clean_email(self):
-        email = self.cleaned_data.get("email")
+        email = (self.cleaned_data.get("email") or "").strip()
+        if not email:
+            return email
         if not re.match(r"[^@]+@[^@]+\.[^@]+", email):
             raise ValidationError("Enter a valid email address.")
+        if self._changed("email") and CentreUserAccount.objects.filter(
+            email__iexact=email
+        ).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("This email address is already registered.")
         return email
 
     def clean_centre_phone_number(self):
         centre_phone_number = self.cleaned_data.get("centre_phone_number")
-        if len(str(centre_phone_number)) != 10:
-            raise ValidationError("Centre phone number must be 10 digits long.")
+        if centre_phone_number is not None and len(str(centre_phone_number)) != 10:
+            raise ValidationError("Enter a valid phone number.")
         return centre_phone_number
 
     def clean_state(self):
-        state = self.cleaned_data.get("state")
-        if not re.match(r"^[a-zA-Z\s]+$", state):
+        state = self.cleaned_data.get("state") or ""
+        if not re.match(r"^[a-zA-Z\s&]+$", state):  # '&' is in a valid choice key
             raise ValidationError("State must contain only letters and spaces.")
         return state
 
     def clean_district(self):
-        district = self.cleaned_data.get("district")
+        # Model CharField(null=True) yields None for a blank value
+        district = (self.cleaned_data.get("district") or "").strip()
+        if not district:
+            raise ValidationError("District is required.")
         if not re.match(r"^[a-zA-Z\s]+$", district):
             raise ValidationError("District must contain only letters and spaces.")
         return district
@@ -199,7 +286,7 @@ class CentreUserForm(forms.ModelForm):
 
     def clean_pin_code(self):
         pin_code = self.cleaned_data.get("pin_code")
-        if len(str(pin_code)) < 4:
+        if pin_code is not None and len(str(pin_code)) < 4:
             raise ValidationError("PIN code must be at least 4 digits long.")
         return pin_code
 
@@ -615,3 +702,271 @@ class BannerForm(forms.ModelForm):
         model = Banner
         fields = ["image", "title", "display_order", "is_active"]
         widgets = {"image": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp"})}
+
+
+COVER_ALLOWED_EXTENSIONS = ("jpg", "jpeg", "png", "webp")
+COVER_MAX_BYTES = 5 * 1024 * 1024
+STEP_MAX_LENGTH = 500
+
+
+class StateServiceForm(forms.ModelForm):
+    remove_cover_image = forms.BooleanField(required=False)
+
+    class Meta:
+        model = StateService
+        fields = ["service_name", "service_logo", "service_link", "is_active",
+                  "is_popular", "cover_image", "description"]
+        widgets = {
+            "cover_image": forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp"}),
+            "description": forms.Textarea(attrs={"rows": 6, "maxlength": 5000}),
+        }
+
+    def clean_cover_image(self):
+        image = self.cleaned_data.get("cover_image")
+        # Only validate fresh uploads (existing files have no content_type)
+        if image and hasattr(image, "content_type"):
+            ext = image.name.rsplit(".", 1)[-1].lower() if "." in image.name else ""
+            if ext not in COVER_ALLOWED_EXTENSIONS:
+                raise ValidationError("Cover image must be JPG, JPEG, PNG or WEBP.")
+            if image.size > COVER_MAX_BYTES:
+                raise ValidationError("Cover image must be 5 MB or smaller.")
+        return image
+
+    def clean_description(self):
+        text = (self.cleaned_data.get("description") or "").strip()
+        if len(text) > 5000:
+            raise ValidationError("Description must be 5000 characters or fewer.")
+        return text
+
+
+PDF_MAX_BYTES = 20 * 1024 * 1024
+
+
+class ServiceChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.service_name} ({obj.state.state_name})"
+
+
+class DownloadFormForm(forms.ModelForm):
+    AVAILABILITY = [("all", "All"), ("selected", "Selected")]
+    state_scope = forms.ChoiceField(
+        choices=[("all", "All States"), ("selected", "Selected States")],
+        widget=forms.RadioSelect, initial="all",
+    )
+    service_scope = forms.ChoiceField(
+        choices=[("all", "All Services"), ("selected", "Selected Services")],
+        widget=forms.RadioSelect, initial="all",
+    )
+    states = forms.ModelMultipleChoiceField(
+        queryset=AddState.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
+    )
+    services = ServiceChoiceField(
+        queryset=StateService.objects.none(), required=False, widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = DownloadForm
+        fields = ["title", "pdf"]
+        widgets = {"pdf": forms.FileInput(attrs={"accept": "application/pdf,.pdf"})}
+        error_messages = {"title": {"required": "Form title is required."}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["states"].queryset = AddState.objects.order_by("state_name")
+        self.fields["services"].queryset = (
+            StateService.objects.select_related("state").order_by("service_name", "state__state_name")
+        )
+        self.fields["title"].required = True
+        self.fields["pdf"].error_messages["required"] = "Please upload a PDF file."
+        if self.instance.pk and not self.is_bound:
+            self.initial["state_scope"] = "all" if self.instance.all_states else "selected"
+            self.initial["service_scope"] = "all" if self.instance.all_services else "selected"
+            self.initial["states"] = list(self.instance.states.values_list("pk", flat=True))
+            self.initial["services"] = list(self.instance.services.values_list("pk", flat=True))
+
+    def clean_title(self):
+        title = (self.cleaned_data.get("title") or "").strip()
+        if not title:
+            raise ValidationError("Form title is required.")
+        return title
+
+    def clean_pdf(self):
+        pdf = self.cleaned_data.get("pdf")
+        if pdf and hasattr(pdf, "content_type"):  # only fresh uploads
+            if not pdf.name.lower().endswith(".pdf"):
+                raise ValidationError("Upload a PDF file (.pdf).")
+            if pdf.size > PDF_MAX_BYTES:
+                raise ValidationError("PDF must be 20 MB or smaller.")
+            head = pdf.read(5)
+            pdf.seek(0)
+            if head != b"%PDF-":
+                raise ValidationError("This file is not a valid PDF.")
+        return pdf
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("state_scope") == "selected" and not cleaned.get("states"):
+            self.add_error("states", "Select at least one state.")
+        if cleaned.get("service_scope") == "selected" and not cleaned.get("services"):
+            self.add_error("services", "Select at least one service.")
+        return cleaned
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.all_states = self.cleaned_data["state_scope"] == "all"
+        obj.all_services = self.cleaned_data["service_scope"] == "all"
+        if commit:
+            obj.save()
+            self.save_availability()
+        return obj
+
+    def save_availability(self):
+        # "All" scopes store no explicit rows, so there are no stale mappings
+        obj = self.instance
+        obj.states.set([] if obj.all_states else self.cleaned_data["states"])
+        obj.services.set([] if obj.all_services else self.cleaned_data["services"])
+
+
+class OnlineClassForm(forms.ModelForm):
+    video_type = forms.ChoiceField(
+        choices=OnlineClass.VIDEO_TYPE_CHOICES, widget=forms.RadioSelect,
+        error_messages={"required": "Select a video type."},
+    )
+    youtube_url = forms.CharField(required=False, max_length=300)
+
+    class Meta:
+        model = OnlineClass
+        fields = ["title", "description", "thumbnail", "video_file"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3, "maxlength": 255}),
+            "thumbnail": forms.FileInput(attrs={"accept": "image/*"}),
+            "video_file": forms.FileInput(attrs={"accept": "video/mp4,video/webm,.mp4,.webm,.ogv"}),
+        }
+        error_messages = {"title": {"required": "Class title is required."}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["title"].required = True
+        self.fields["video_file"].required = False
+        if self.instance.pk and not self.is_bound:
+            self.initial["video_type"] = self.instance.video_type or None
+            if self.instance.youtube_video_id:
+                self.initial["youtube_url"] = f"https://www.youtube.com/watch?v={self.instance.youtube_video_id}"
+
+    def clean_title(self):
+        title = (self.cleaned_data.get("title") or "").strip()
+        if not title:
+            raise ValidationError("Class title is required.")
+        return title
+
+    def clean_thumbnail(self):
+        image = self.cleaned_data.get("thumbnail")
+        if image and hasattr(image, "content_type"):
+            ext = image.name.rsplit(".", 1)[-1].lower() if "." in image.name else ""
+            if ext not in ("jpg", "jpeg", "png", "webp", "gif"):
+                raise ValidationError("Upload a JPG, PNG or WEBP image.")
+            if image.size > 5 * 1024 * 1024:
+                raise ValidationError("Thumbnail must be 5 MB or smaller.")
+        return image
+
+    def clean_video_file(self):
+        video = self.cleaned_data.get("video_file")
+        if video and hasattr(video, "content_type"):  # fresh upload only
+            from .online_class_media import validate_video_upload
+            validate_video_upload(video)
+        return video
+
+    def clean(self):
+        cleaned = super().clean()
+        vtype = cleaned.get("video_type")
+        if vtype == OnlineClass.VIDEO_YOUTUBE:
+            from .online_class_media import parse_youtube_id
+            url = (cleaned.get("youtube_url") or "").strip()
+            if not url:
+                self.add_error("youtube_url", "Enter the YouTube video URL.")
+            else:
+                video_id = parse_youtube_id(url)
+                if not video_id:
+                    self.add_error("youtube_url", "Enter a valid YouTube video URL (youtube.com or youtu.be).")
+                cleaned["youtube_video_id"] = video_id or ""
+            self.errors.pop("video_file", None)  # inactive field is ignored
+            cleaned["video_file"] = None
+        elif vtype == OnlineClass.VIDEO_UPLOAD:
+            has_new = bool(self.files.get("video_file"))
+            had_upload = self.instance.pk and self.instance.video_type == OnlineClass.VIDEO_UPLOAD and self.instance.video_file
+            if "video_file" not in self.errors and not has_new and not had_upload:
+                self.add_error("video_file", "Upload a video file (MP4 or WebM, up to 50 MB).")
+        return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Enquiry & Customer Support
+# ---------------------------------------------------------------------------
+class _VerbatimText(forms.CharField):
+    """Text kept exactly as typed (no trimming); blank-only input is rejected."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("strip", False)
+        super().__init__(**kwargs)
+
+    def clean(self, value):
+        value = super().clean(value)
+        if value is not None and not str(value).strip():
+            raise forms.ValidationError("This field is required.", code="required")
+        return value
+
+
+class EnquiryTicketForm(forms.Form):
+    subject = _VerbatimText(max_length=200, label="Subject")
+    category = forms.ChoiceField(choices=[], label="Category")
+    message = _VerbatimText(max_length=5000, widget=forms.Textarea(attrs={"rows": 7}), label="Message")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import EnquiryTicket
+        self.fields["category"].choices = EnquiryTicket.CATEGORY_CHOICES
+
+    def clean_subject(self):
+        return " ".join(self.cleaned_data["subject"].split())
+
+
+class EnquiryReplyForm(forms.Form):
+    body = _VerbatimText(max_length=5000, widget=forms.Textarea(attrs={"rows": 4}), label="Reply")
+
+
+class EnquiryStatusForm(forms.Form):
+    status = forms.ChoiceField(choices=[])
+    note = forms.CharField(max_length=200, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import EnquiryTicket
+        self.fields["status"].choices = EnquiryTicket.STATUS_CHOICES
+
+
+class EnquirySettingsForm(forms.Form):
+    admin_notification_email = forms.EmailField(required=False, label="Admin notification email")
+
+
+class WhatsAppContactForm(forms.Form):
+    label = forms.CharField(max_length=120, label="Contact Label")
+    whatsapp_number = forms.CharField(max_length=30, label="WhatsApp Number")
+    is_active = forms.BooleanField(required=False, initial=True, label="Active")
+    states = forms.ModelMultipleChoiceField(
+        queryset=None, required=False, widget=forms.CheckboxSelectMultiple, label="States"
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import AddState
+        self.fields["states"].queryset = AddState.objects.order_by("state_name")
+
+    def clean_label(self):
+        value = self.cleaned_data["label"].strip()
+        if not value:
+            raise forms.ValidationError("This field is required.")
+        return value
+
+    def clean_whatsapp_number(self):
+        from .whatsapp_service import normalize_number
+        return normalize_number(self.cleaned_data["whatsapp_number"])

@@ -4,6 +4,10 @@
 {% include "web/franchise/services/_state_styles.html" %}
 <style>
 /* State service page: additions on top of the shared state styles. */
+.st-card-wrap { position: relative; }
+.st-card-wrap[hidden] { display: none; }
+.st-card-wrap:has(.st-card[href]:hover) .svc-info-btn { transform: translateY(-3px); }
+.st-card-wrap .svc-info-btn { transition: transform .18s, background .15s, color .15s; }
 .sv-page .st-hero svg.st-waves { left: 0; width: 100%; }
 .sv-page .st-hero svg.sv-art { position: absolute; right: 9%; bottom: 6px; width: 200px; height: 118px; }
 .sv-page .st-title, .sv-page .st-hero p { max-width: calc(100% - 260px); }
@@ -59,12 +63,17 @@
           <i data-lucide="search"></i>
           <input id="searchInput" type="text" placeholder="Search for service name..." aria-label="Search for service name" autocomplete="off">
         </div>
+        <div class="st-navs">
+          <a class="st-navbtn" href="{% url 'web:state_list' %}"><i data-lucide="layout-grid"></i>All States</a>
+          {% if my_state and not is_my_state %}<a class="st-navbtn st-navbtn-solid" href="{% url 'web:my_state_services' %}"><i data-lucide="map-pin"></i>My State Services</a>{% endif %}
+        </div>
         <span class="st-total"><i data-lucide="layout-grid"></i>Total Services: {{ services|length }}</span>
       </div>
 
       <div class="st-grid">
         {% for service in services %}
-        <a class="st-card"{% if service.service_link %} href="{{ service.service_link }}" target="_blank" rel="noopener"{% endif %} data-name="{{ service.service_name }}" title="{{ service.service_name }}">
+        <div class="st-card-wrap" data-name="{{ service.service_name }}">
+        <a class="st-card"{% if service.service_link %} href="{{ service.service_link }}" target="_blank" rel="noopener"{% endif %} title="{{ service.service_name }}">
           <svg viewBox="0 0 72 104" aria-hidden="true"><path d="M0 0 H72 C42 8 38 32 28 56 C20 78 8 84 0 104 Z" fill="#dbe9ff" opacity=".75"/></svg>
           {% if service.service_logo %}<img class="st-thumb" src="{{ service.service_logo.url }}" alt="{{ service.service_name }} Logo">{% else %}<span class="st-thumb"></span>{% endif %}
           <span class="st-name">{{ service.service_name }}</span>
@@ -72,6 +81,9 @@
             <span class="st-arrow"><i data-lucide="chevron-right"></i></span>
           </span>
         </a>
+        <button type="button" class="svc-info-btn" data-url="{% url 'web:stateservice_details' service.pk %}"
+          title="View Service Details" aria-label="View details for {{ service.service_name }}" aria-haspopup="dialog">i</button>
+        </div>
         {% endfor %}
       </div>
       <div class="st-empty" id="serviceEmpty"{% if services %} hidden{% endif %}>{% if services %}No services match your search.{% else %}No services are available for this state yet.{% endif %}</div>
@@ -83,7 +95,7 @@
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     const input = document.getElementById("searchInput");
-    const cards = document.querySelectorAll(".st-card");
+    const cards = document.querySelectorAll(".st-card-wrap");
     const empty = document.getElementById("serviceEmpty");
 
     input.addEventListener("input", function () {
@@ -97,4 +109,5 @@
     });
   });
 </script>
+{% include "web/services/_service_details_modal.html" %}
 {% endblock %}

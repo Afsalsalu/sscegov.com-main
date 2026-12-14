@@ -1,0 +1,61 @@
+{% comment %}Shared Online Class player. Any element with data-oc-play opens it (data-type youtube|upload, data-yt, data-src, data-title, data-desc).{% endcomment %}
+<style>
+body.oc-modal-open{overflow:hidden}
+#ocModal{position:fixed;inset:0;z-index:1060;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(5,12,28,.82)}
+#ocModal.open{display:flex}
+.oc-dialog{position:relative;width:100%;max-width:880px;max-height:94vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+.oc-close{position:absolute;top:10px;right:10px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:24px;line-height:36px;cursor:pointer;padding:0}
+.oc-close:hover,.oc-close:focus-visible{background:#0d5be1;outline:2px solid #fff;outline-offset:2px}
+.oc-scroll{overflow-y:auto}
+.oc-stage{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.oc-stage iframe,.oc-stage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.oc-info{padding:16px 20px 20px}
+.oc-info h2{margin:0 0 6px;font-size:20px;font-weight:700;color:#102a56;overflow-wrap:anywhere}
+.oc-info p{margin:0;color:#52627a;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
+.oc-err{padding:40px 20px;text-align:center;color:#fff}
+@media(max-width:576px){#ocModal{padding:0;align-items:flex-end}.oc-dialog{border-radius:14px 14px 0 0;max-height:96vh}.oc-info{padding:14px}}
+</style>
+<div id="ocModal" aria-hidden="true">
+  <div class="oc-dialog" role="dialog" aria-modal="true" aria-labelledby="ocTitle">
+    <button type="button" class="oc-close" id="ocClose" aria-label="Close video">&times;</button>
+    <div class="oc-scroll">
+      <div class="oc-stage" id="ocStage"></div>
+      <div class="oc-info"><h2 id="ocTitle"></h2><p id="ocDesc"></p></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var modal=document.getElementById('ocModal'),stage=document.getElementById('ocStage'),
+      title=document.getElementById('ocTitle'),desc=document.getElementById('ocDesc'),closeBtn=document.getElementById('ocClose'),lastBtn=null;
+  var YT=/^[A-Za-z0-9_-]{11}$/;
+  function stop(){stage.textContent='';}          // removing the player element stops playback
+  function open(btn){
+    lastBtn=btn;stop();
+    var d=btn.dataset,type=d.type,node;
+    if(type==='youtube'&&YT.test(d.yt||'')){
+      node=document.createElement('iframe');
+      node.src='https://www.youtube-nocookie.com/embed/'+d.yt+'?rel=0&playsinline=1&autoplay=1';
+      node.title=d.title||'Video';node.allowFullscreen=true;
+      node.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+      node.referrerPolicy='strict-origin-when-cross-origin';
+    }else if(type==='upload'&&d.src&&d.src.charAt(0)==='/'){
+      node=document.createElement('video');
+      node.controls=true;node.autoplay=true;node.playsInline=true;node.preload='metadata';
+      node.setAttribute('controlsList','nodownload');node.src=d.src;
+      node.addEventListener('error',function(){stage.textContent='';var e=document.createElement('div');e.className='oc-err';e.textContent='This video could not be loaded.';stage.appendChild(e);});
+    }else{node=document.createElement('div');node.className='oc-err';node.textContent='Video is not available.';}
+    stage.appendChild(node);
+    title.textContent=d.title||'';desc.textContent=d.desc||'';desc.hidden=!d.desc;
+    modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('oc-modal-open');closeBtn.focus();
+  }
+  function close(){stop();modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('oc-modal-open');if(lastBtn)lastBtn.focus();}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-oc-play]');
+    if(b&&!b.disabled){e.preventDefault();open(b);return;}
+    if(e.target===modal||e.target===closeBtn)close();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('open'))close();});
+  window.ocOpenById=function(id){var b=document.querySelector('[data-oc-play][data-id="'+id+'"]');if(b)open(b);};
+})();
+</script>

@@ -1,0 +1,18 @@
+{% extends "web/franchise/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<div class="eq-bar"><div><h1>My Enquiries</h1><div class="sub">Your conversations with Head Office.</div></div>
+<a class="eq-btn" href="{% url 'web:enquiry_new' %}">+ New Enquiry</a></div>
+<form method="get" class="eq-bar" style="justify-content:flex-start">
+  <select name="status" onchange="this.form.submit()" style="max-width:240px"><option value="">All statuses</option>
+  {% for v, l in statuses %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+</form>
+<div class="tw"><table><thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th>Last activity</th></tr></thead><tbody>
+{% for t in page %}<tr>
+<td><a href="{% url 'web:enquiry_thread' t.pk %}"><strong>{{ t.ticket_no }}</strong></a></td>
+<td><a href="{% url 'web:enquiry_thread' t.pk %}">{{ t.subject }}</a></td>
+<td><span class="eq-badge {{ t.status }}">{{ t.get_status_display }}</span></td>
+<td>{{ t.last_activity_at|date:"d M Y, H:i" }}</td></tr>
+{% empty %}<tr><td colspan="4">No enquiries yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "web/enquiry/_pager.html" %}
+{% include "web/enquiry/_close.html" %}{% endblock %}

@@ -10,29 +10,75 @@
         <h4 class="py-5"></h4>
         <div class="card" style="background-color: whitesmoke;">
             <div class="card-body">
-              <h6 class="mb-4 text-15">Add Download Form</h6>
+              <h6 class="mb-4 text-15">{{ action_label|default:"Add" }} Download Form</h6>
               <div class="grid grid-cols-1 gap-5">
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data" id="dfForm" novalidate>
                   {% csrf_token %}
+                  {% if form.non_field_errors %}
+                  <div class="df-banner" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+                  {% endif %}
                   <div class="form-row">
                       <div class="form-group{% if form.title.errors %} has-error{% endif %}">
-                          {{ form.title.label_tag }}
+                          <label for="{{ form.title.id_for_label }}">Form Title <span class="df-req">*</span></label>
                           {{ form.title }}
-                          {% if form.title.errors %}
-                              <span class="error">{{ form.title.errors|striptags }}</span>
+                          {% if form.title.errors %}<span class="error">{{ form.title.errors|striptags }}</span>{% endif %}
+                      </div>
+                      <div class="form-group{% if form.pdf.errors %} has-error{% endif %}">
+                          <label for="{{ form.pdf.id_for_label }}">PDF File {% if not form.instance.pk %}<span class="df-req">*</span>{% endif %}</label>
+                          {{ form.pdf }}
+                          {% if form.instance.pk and form.instance.pdf %}
+                          <small class="df-hint">Current file: {{ form.instance.pdf.name|cut:"media/downloadform/" }}. Choose a new file only to replace it.</small>
                           {% endif %}
+                          {% if form.pdf.errors %}<span class="error">{{ form.pdf.errors|striptags }}</span>{% endif %}
+                      </div>
+                  </div>
+
+                  <div class="df-section">
+                    <h6 class="df-title">Availability</h6>
+                    <div class="df-cols">
+                      <div class="df-col{% if form.states.errors or form.state_scope.errors %} has-error{% endif %}" data-scope-box="state">
+                        <div class="df-radios" role="radiogroup" aria-label="State availability">
+                          {% for radio in form.state_scope %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+                        </div>
+                        <div class="df-ms" data-ms="states" data-label="states">
+                          <button type="button" class="df-ms-btn" aria-haspopup="listbox" aria-expanded="false"><span class="df-ms-text">Select states</span></button>
+                          <div class="df-ms-panel" hidden>
+                            <input type="search" class="df-ms-search" placeholder="Search states..." aria-label="Search states">
+                            <label class="df-ms-all"><input type="checkbox" class="df-ms-selectall"> Select All</label>
+                            <div class="df-ms-list">
+                              {% for c in form.states %}<label class="df-ms-item">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}
+                            </div>
+                          </div>
+                          <div class="df-chips" aria-live="polite"></div>
+                        </div>
+                        {% if form.states.errors %}<span class="error">{{ form.states.errors|striptags }}</span>{% endif %}
+                        {% if form.state_scope.errors %}<span class="error">{{ form.state_scope.errors|striptags }}</span>{% endif %}
                       </div>
 
-                      <div class="form-group{% if form.pdf.errors %} has-error{% endif %}">
-                          {{ form.pdf.label_tag }}
-                          {{ form.pdf }}
-                          {% if form.pdf.errors %}
-                              <span class="error">{{ form.pdf.errors|striptags }}</span>
-                          {% endif %}
+                      <div class="df-col{% if form.services.errors or form.service_scope.errors %} has-error{% endif %}" data-scope-box="service">
+                        <div class="df-radios" role="radiogroup" aria-label="Service availability">
+                          {% for radio in form.service_scope %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+                        </div>
+                        <div class="df-ms" data-ms="services" data-label="services">
+                          <button type="button" class="df-ms-btn" aria-haspopup="listbox" aria-expanded="false"><span class="df-ms-text">Select services</span></button>
+                          <div class="df-ms-panel" hidden>
+                            <input type="search" class="df-ms-search" placeholder="Search services..." aria-label="Search services">
+                            <label class="df-ms-all"><input type="checkbox" class="df-ms-selectall"> Select All</label>
+                            <div class="df-ms-list">
+                              {% for c in form.services %}<label class="df-ms-item">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}
+                            </div>
+                          </div>
+                          <div class="df-chips" aria-live="polite"></div>
+                        </div>
+                        {% if form.services.errors %}<span class="error">{{ form.services.errors|striptags }}</span>{% endif %}
+                        {% if form.service_scope.errors %}<span class="error">{{ form.service_scope.errors|striptags }}</span>{% endif %}
                       </div>
                     </div>
-                    <button type="submit" class="buttonF">Submit</button>
-                </form>
+                    <small class="df-hint">"All Services" means every service within the form's state scope. Services are matched by name across states.</small>
+                  </div>
+
+                  <button type="submit" class="buttonF" id="dfSubmit">{% if form.instance.pk %}Update{% else %}Submit{% endif %}</button>
+                  <a href="{% url 'web:downloadform_list' %}" class="buttonN" style="margin-left:6px;display:inline-block">Cancel</a>
                 </form>
               </div><!-- END GRID -->
             </div>
@@ -40,5 +86,71 @@
 
     </div>
 </div>
+
+<style>
+.df-req{color:#d00000}.df-hint{display:block;color:#666;margin-top:4px}
+.form-group .error{display:block;margin-top:4px;font-size:.82em;color:#d00000}
+.form-group.has-error input,.form-group.has-error select{border:1px solid #d00000!important}
+.df-banner{background:#fdecea;border:1px solid #d00000;color:#a30000;padding:10px 14px;border-radius:5px;margin-bottom:14px}
+.df-section{margin:18px 0;padding:14px;border:1px dashed #9aa5b5;border-radius:8px;background:#fff}
+.df-title{font-weight:700;margin-bottom:10px}
+.df-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:768px){.df-cols{grid-template-columns:1fr}}
+.df-col .error{display:block;margin-top:4px;font-size:.82em;color:#d00000}
+.df-col.has-error .df-ms-btn{border-color:#d00000}
+.df-radios{display:flex;gap:18px;margin-bottom:8px;flex-wrap:wrap}
+.df-radios label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.df-radios input[type=radio]{appearance:auto;-webkit-appearance:radio;width:16px;height:16px}
+.df-ms{position:relative}.df-ms[hidden]{display:none}
+.df-ms-btn{width:100%;text-align:left;padding:8px 10px;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer}
+.df-ms-panel{position:absolute;z-index:30;left:0;right:0;margin-top:2px;background:#fff;border:1px solid #bbb;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:8px}
+.df-ms-search{width:100%;padding:6px;border:1px solid #ccc;border-radius:4px;margin-bottom:6px}
+.df-ms-all{display:flex;gap:6px;align-items:center;font-weight:600;padding:4px 2px;border-bottom:1px solid #eee;margin-bottom:4px}
+.df-ms-list{max-height:220px;overflow:auto}
+.df-ms-item{display:flex;gap:8px;align-items:center;padding:3px 2px;cursor:pointer}
+.df-ms-item[hidden]{display:none}
+.df-ms input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:16px;height:16px;background:none;border:0}
+.df-ms input[type=checkbox]:checked::after{content:none}
+.df-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.df-chip{background:#e7f0ff;color:#0b4fb3;border-radius:14px;padding:2px 10px;font-size:.82em}
+.df-ms[disabled-scope]{opacity:.5;pointer-events:none}
+</style>
+<script>
+(function(){
+  function init(box){
+    var root=box.querySelector('.df-ms'),btn=root.querySelector('.df-ms-btn'),panel=root.querySelector('.df-ms-panel'),
+        text=root.querySelector('.df-ms-text'),chips=root.querySelector('.df-chips'),all=root.querySelector('.df-ms-selectall'),
+        search=root.querySelector('.df-ms-search'),noun=root.dataset.label,
+        items=[].slice.call(root.querySelectorAll('.df-ms-item')),
+        boxes=items.map(function(i){return i.querySelector('input');}),
+        radios=[].slice.call(box.querySelectorAll('.df-radios input'));
+    function refresh(){
+      var sel=items.filter(function(i){return i.querySelector('input').checked;});
+      all.checked=sel.length===items.length&&items.length>0;
+      text.textContent=sel.length?sel.length+' '+noun+' selected':'Select '+noun;
+      chips.textContent='';
+      sel.forEach(function(i){var c=document.createElement('span');c.className='df-chip';c.textContent=i.querySelector('span').textContent;chips.appendChild(c);});
+    }
+    function scope(){
+      var v=(radios.filter(function(r){return r.checked;})[0]||{}).value||'all';
+      root.hidden=v!=='selected'; if(root.hidden){panel.hidden=true;btn.setAttribute('aria-expanded','false');}
+    }
+    btn.addEventListener('click',function(){panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)search.focus();});
+    all.addEventListener('change',function(){items.forEach(function(i){if(!i.hidden)i.querySelector('input').checked=all.checked;});refresh();});
+    boxes.forEach(function(b){b.addEventListener('change',refresh);});
+    search.addEventListener('input',function(){var q=search.value.toLowerCase();items.forEach(function(i){i.hidden=!i.textContent.toLowerCase().includes(q);});});
+    radios.forEach(function(r){r.addEventListener('change',scope);});
+    document.addEventListener('click',function(e){if(!root.contains(e.target)){panel.hidden=true;btn.setAttribute('aria-expanded','false');}});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){panel.hidden=true;btn.setAttribute('aria-expanded','false');}});
+    refresh();scope();
+  }
+  document.querySelectorAll('[data-scope-box]').forEach(init);
+  var f=document.getElementById('dfForm');
+  f.addEventListener('input',function(e){var g=e.target.closest('.form-group,.df-col');if(g&&g.classList.contains('has-error')){g.classList.remove('has-error');var m=g.querySelector('.error');if(m)m.remove();}},true);
+  f.addEventListener('submit',function(){document.getElementById('dfSubmit').disabled=true;});
+  var first=f.querySelector('.has-error')||f.querySelector('.df-banner');
+  if(first)first.scrollIntoView({behavior:'smooth',block:'center'});
+})();
+</script>
 
 {% endblock %}

@@ -15,7 +15,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.views import PasswordChangeView
 from django.core import serializers
 from django.core.mail import send_mail
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Count, Q
 import json
 import logging
@@ -78,7 +78,8 @@ from .forms import (BannerForm, CentreUserForm,
                     CustomPasswordChangeForm,
                     CustomPasswordResetForm, DepartmentForm, EmployeeForm,
                     HeadOfficeForm, KeralaSubCentreForm, LoginForm,
-                    ServiceFilterForm, StateForm)
+                    ServiceFilterForm, StateForm, StateServiceForm, DownloadFormForm, OnlineClassForm,
+                    STEP_MAX_LENGTH)
 # models
 from .models import (AboutBlog, AboutPage, AddState, Banner, Career, CareerForm,
                      CentreUserAccount, CertificatePayment, Contact,
@@ -221,6 +222,10 @@ def login_view(request):
                         {"form": form, "error": "Invalid credentials or CAPTCHA."}, 
                     )
         else:
+            # Track CAPTCHA failures (they never reach authenticate()).
+            if "captcha" in form.errors:
+                from .login_history import record_captcha_failure
+                record_captcha_failure(request)
             return render(
                 request,
                 "web/registration/login.html",
@@ -779,7 +784,7 @@ def generate_unique_username():
 
 # A decorator to check if the user is either an Administrator or HeadOffice
 def admin_or_headoffice_required(user):
-    return user.usertype in ["Administrator", "HeadOffice"]
+    return getattr(user, "usertype", None) in ["Administrator", "HeadOffice"]
 
 @method_decorator(user_passes_test(admin_or_headoffice_required), name="dispatch")
 class AddCentreUserAdminView(CreateView):
@@ -802,20 +807,38 @@ class AddCentreUserAdminView(CreateView):
         password = str(form.cleaned_data["mobile"])
         email = form.cleaned_data["email"]
 
-        # Create the related user
-        user = User.objects.create_user(
-            username=username, password=password, email=email
-        )
-        user.usertype = "centre"
-        user.is_active = form.cleaned_data.get("is_active", True)
-        user.save()
+        # Create the login user and the centre together: if saving the centre
+        # fails, the user is rolled back too (no orphan logins).
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=username, password=password, email=email
+                )
+                user.usertype = "centre"
+                user.is_active = form.cleaned_data.get("is_active", True)
+                user.save()
 
-        # Assign the user to the CentreUserAccount instance
-        self.object.user = user
-        self.object.username = username
-        self.object.is_active = form.cleaned_data.get("is_active", True)
-        self.object.created_by = self.request.user
-        self.object.save()
+                # Assign the user to the CentreUserAccount instance
+                self.object.user = user
+                self.object.username = username
+                self.object.is_active = form.cleaned_data.get("is_active", True)
+                self.object.created_by = self.request.user
+                self.object.save()
+        except IntegrityError:
+            logger.exception("Create New Centre: integrity error")
+            form.add_error(
+                None,
+                "This centre could not be saved because some details are already "
+                "registered. Please check the entered information.",
+            )
+            return self.form_invalid(form)
+        except (DatabaseError, OSError):
+            # DB failure or file-storage failure (disk full, permissions, ...)
+            logger.exception("Create New Centre: database/storage error")
+            form.add_error(
+                None, "Something went wrong while saving. Please try again."
+            )
+            return self.form_invalid(form)
 
         # Prepare and log email content
         subject = "Welcome to the Samatwa Service Centre E-Governance LTD"
@@ -852,15 +875,31 @@ class AddCentreUserAdminView(CreateView):
         try:
             api_response = api_instance.send_transac_email(email_data)
             print("Email sent successfully:", api_response)
-        except ApiException as e:
-            print("Exception when sending email: %s\n" % e)
+        except Exception:
+            # A failed welcome email must not turn a saved centre into a 500
+            logger.exception("Welcome email failed for centre %s", self.object.pk)
 
-        return super().form_valid(form)
+        messages.success(self.request, "Centre created successfully.")
+        return HttpResponseRedirect(self.get_success_url())
 
     def form_invalid(self, form):
-        print("Form is invalid")  # Debugging statement
-        print(form.errors)  # Print form errors to the console
+        logger.info("Create New Centre rejected: %s", list(form.errors))
+        if not form.non_field_errors() and form.errors:
+            form.add_error(
+                None, "Unable to save the centre. Please check the entered information."
+            )
         return super().form_invalid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Browsers cannot restore file inputs, so tell the user which to re-select
+        if self.request.method == "POST" and context["form"].errors:
+            context["reselect_files"] = [
+                context["form"].fields[n].label or n.replace("_", " ").title()
+                for n in CentreUserForm.IMAGE_FIELDS
+                if n in self.request.FILES
+            ]
+        return context
 
 
 
@@ -1420,17 +1459,75 @@ class AddEmployeeView(AdminOrHeadOfficeRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class AddOnlineClassView(AdminOrHeadOfficeRequiredMixin, CreateView):
-    model = OnlineClass
+class OnlineClassSaveMixin:
+    """Shared add/edit handling: exactly one active video source, file cleanup, inline errors."""
+    form_class = OnlineClassForm
     template_name = "web/admin_panel/franchise_dashboard/add_online_class.html"
-    fields = ["title", "class_video_link", "description", "thumbnail"]
     success_url = reverse_lazy("web:onlineclass_list")
+    action_label = "Add"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["action_label"] = self.action_label
+        context["video_max_mb"] = 50
+        return context
+
+    def form_valid(self, form):
+        old_video = None
+        old_type = None
+        if form.instance.pk:
+            old = OnlineClass.objects.filter(pk=form.instance.pk).values("video_file", "video_type").first()
+            if old:
+                old_video, old_type = old["video_file"] or None, old["video_type"]
+        instance = form.instance
+        instance.video_type = form.cleaned_data["video_type"]
+        if instance.video_type == OnlineClass.VIDEO_YOUTUBE:
+            instance.youtube_video_id = form.cleaned_data["youtube_video_id"]
+            instance.video_file = None
+            instance.class_video_link = None  # the ID is now the single source of truth
+        else:
+            instance.youtube_video_id = ""
+            instance.class_video_link = None
+        try:
+            with transaction.atomic():
+                response = super().form_valid(form)
+        except (DatabaseError, OSError):
+            logger.exception("Online class save failed")
+            form.add_error(None, "Something went wrong while saving. Please try again.")
+            return self.form_invalid(form)
+        new_video = self.object.video_file.name if self.object.video_file else None
+        if old_video and old_video != new_video:
+            try:
+                OnlineClass._meta.get_field("video_file").storage.delete(old_video)
+            except OSError:
+                logger.exception("Could not remove replaced class video %s", old_video)
+        messages.success(self.request, "Online class saved successfully.")
+        return response
+
+    def form_invalid(self, form):
+        if form.errors and not form.non_field_errors():
+            form.add_error(None, "Please correct the highlighted fields.")
+        return super().form_invalid(form)
+
+
+class AddOnlineClassView(OnlineClassSaveMixin, AdminOrHeadOfficeRequiredMixin, CreateView):
+    model = OnlineClass
 
 
 class OnlineClassListView(AdminOrHeadOfficeRequiredMixin, ListView):
     model = OnlineClass
     template_name = "web/admin_panel/franchise_dashboard/onlineclass_list.html"
     context_object_name = "onlineclass"
+
+    def get_queryset(self):
+        qs = OnlineClass.objects.order_by("-created_at", "-pk")
+        q = (self.request.GET.get("q") or "").strip()
+        return qs.filter(title__icontains=q) if q else qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["q"] = (self.request.GET.get("q") or "").strip()
+        return context
 
 
 class EmployeeDetailView(AdminOrHeadOfficeRequiredMixin, DetailView):
@@ -1469,11 +1566,9 @@ class DeleteEmployeeView(AdminOrHeadOfficeRequiredMixin, DeleteView):
 
 
 # Admin - Online Class
-class EditOnlineClassView(AdminOrHeadOfficeRequiredMixin, UpdateView):
+class EditOnlineClassView(OnlineClassSaveMixin, AdminOrHeadOfficeRequiredMixin, UpdateView):
     model = OnlineClass
-    fields = ["title", "class_video_link", "thumbnail", "description"]
-    template_name = "web/admin_panel/franchise_dashboard/add_online_class.html"
-    success_url = reverse_lazy("web:onlineclass_list")
+    action_label = "Edit"
 
 
 class DeleteOnlineClassView(AdminOrHeadOfficeRequiredMixin, DeleteView):
@@ -1481,9 +1576,22 @@ class DeleteOnlineClassView(AdminOrHeadOfficeRequiredMixin, DeleteView):
     success_url = reverse_lazy("web:onlineclass_list")
 
     def get(self, request, *args, **kwargs):
+        return self._delete()
+
+    def post(self, request, *args, **kwargs):
+        return self._delete()
+
+    def _delete(self):
         self.object = self.get_object()
         success_url = self.get_success_url()
+        video = self.object.video_file.name if self.object.video_file else None
         self.object.delete()
+        if video:  # the class owned this binary; thumbnails keep the existing convention
+            try:
+                OnlineClass._meta.get_field("video_file").storage.delete(video)
+            except OSError:
+                logger.exception("Could not remove class video %s", video)
+        messages.success(self.request, "Online class deleted.")
         return HttpResponseRedirect(success_url)
 
 
@@ -1626,18 +1734,48 @@ class FaqView(AdminOrHeadOfficeRequiredMixin, TemplateView):
     template_name = "web/centre/faq.html"
 
 
-class AddDownloadFormView(AdminOrHeadOfficeRequiredMixin, CreateView):
-    model = DownloadForm
-    fields = ["title", "pdf"]
+class DownloadFormSaveMixin:
+    """Shared add/edit handling: atomic save, old-PDF cleanup, inline errors."""
+    form_class = DownloadFormForm
     template_name = "web/admin_panel/franchise_dashboard/add_downloadform.html"
     success_url = reverse_lazy("web:downloadform_list")
+    action_label = "Add"
 
-    def post(self, request, *args, **kwargs):
-        form = self.get_form()
-        if form.is_valid():
-            return self.form_valid(form)
-        else:
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["action_label"] = self.action_label
+        return context
+
+    def form_valid(self, form):
+        old_pdf = None
+        if form.instance.pk:
+            # form.instance already holds a new upload, so read the saved name
+            old_pdf = (DownloadForm.objects.filter(pk=form.instance.pk)
+                       .values_list("pdf", flat=True).first()) or None
+        try:
+            with transaction.atomic():
+                response = super().form_valid(form)
+        except (DatabaseError, OSError):
+            logger.exception("Download form save failed")
+            form.add_error(None, "Something went wrong while saving. Please try again.")
             return self.form_invalid(form)
+        new_pdf = self.object.pdf.name if self.object.pdf else None
+        if old_pdf and old_pdf != new_pdf:
+            try:
+                DownloadForm._meta.get_field("pdf").storage.delete(old_pdf)
+            except OSError:
+                logger.exception("Could not remove replaced PDF %s", old_pdf)
+        messages.success(self.request, "Download form saved successfully.")
+        return response
+
+    def form_invalid(self, form):
+        if form.errors and not form.non_field_errors():
+            form.add_error(None, "Please correct the highlighted fields.")
+        return super().form_invalid(form)
+
+
+class AddDownloadFormView(DownloadFormSaveMixin, AdminOrHeadOfficeRequiredMixin, CreateView):
+    model = DownloadForm
 
 
 class DownloadFormAdminListView(AdminOrHeadOfficeRequiredMixin, ListView):
@@ -1645,12 +1783,40 @@ class DownloadFormAdminListView(AdminOrHeadOfficeRequiredMixin, ListView):
     template_name = "web/admin_panel/franchise_dashboard/downloadform_list.html"
     context_object_name = "download_forms"
 
+    def get_queryset(self):
+        qs = DownloadForm.objects.prefetch_related("states", "services__state").order_by("-created_at", "-pk")
+        params = self.request.GET
+        q = (params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(title__icontains=q)
+        state_id = (params.get("state") or "").strip()
+        if state_id.isdigit():
+            qs = qs.filter(Q(all_states=True) | Q(states__pk=int(state_id)))
+        service = (params.get("service") or "").strip()
+        if service:
+            ids = [
+                pk for pk, name in StateService.objects.values_list("pk", "service_name")
+                if name.strip().lower() == service.lower()
+            ]
+            qs = qs.filter(Q(all_services=True) | Q(services__in=ids))
+        return qs.distinct()
 
-class EditDownloadFormView(AdminOrHeadOfficeRequiredMixin, UpdateView):
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        names = {}
+        for name in StateService.objects.values_list("service_name", flat=True):
+            names.setdefault(name.strip().lower(), name.strip())
+        context["filter_states"] = AddState.objects.order_by("state_name")
+        context["filter_services"] = sorted(names.values(), key=str.lower)
+        context["f_q"] = (self.request.GET.get("q") or "").strip()
+        context["f_state"] = (self.request.GET.get("state") or "").strip()
+        context["f_service"] = (self.request.GET.get("service") or "").strip()
+        return context
+
+
+class EditDownloadFormView(DownloadFormSaveMixin, AdminOrHeadOfficeRequiredMixin, UpdateView):
     model = DownloadForm
-    fields = ["title", "pdf"]
-    template_name = "web/admin_panel/franchise_dashboard/add_downloadform.html"
-    success_url = reverse_lazy("web:downloadform_list")
+    action_label = "Edit"
 
 
 class DeleteDownloadFormView(AdminOrHeadOfficeRequiredMixin, DeleteView):
@@ -2160,14 +2326,67 @@ class StateServiceListView(AdminOrHeadOfficeRequiredMixin, ListView):
     context_object_name = "services"
 
 
-class StateServiceCreateView(AdminOrHeadOfficeRequiredMixin, CreateView):
-    model = StateService
-    fields = ["service_name", "service_logo", "service_link", "is_active", "is_popular"]
+class StateServiceDetailsFormMixin:
+    """Shared Service Details handling (cover image cleanup + ordered steps)."""
+    form_class = StateServiceForm
     template_name = "web/admin_panel/services/stateservice_form.html"
 
+    def _submitted_steps(self):
+        if self.request.method != "POST":
+            return None
+        steps = [t.strip() for t in self.request.POST.getlist("steps")]
+        return [t for t in steps if t]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        submitted = self._submitted_steps()
+        if submitted is not None:
+            context["steps"] = submitted
+        elif self.object and self.object.pk:
+            context["steps"] = [st.text for st in self.object.steps.all()]
+        else:
+            context["steps"] = []
+        return context
+
     def form_valid(self, form):
-        state_slug = self.kwargs["state_slug"]
-        state = AddState.objects.get(slug=state_slug)
+        steps = self._submitted_steps()
+        too_long = [i + 1 for i, t in enumerate(steps) if len(t) > STEP_MAX_LENGTH]
+        if too_long:
+            form.add_error(None, "Step %s exceeds %d characters." % (
+                ", ".join(map(str, too_long)), STEP_MAX_LENGTH))
+            return self.form_invalid(form)
+
+        old_cover = None
+        if self.object and self.object.pk:
+            # form.instance already holds the new upload, so read the saved value
+            old_cover = (StateService.objects.filter(pk=self.object.pk)
+                         .values_list("cover_image", flat=True).first()) or None
+        if form.cleaned_data.get("remove_cover_image") and not form.files.get("cover_image"):
+            form.instance.cover_image = None
+
+        with transaction.atomic():
+            response = super().form_valid(form)
+            self.object.steps.all().delete()
+            StateServiceStep.objects.bulk_create([
+                StateServiceStep(service=self.object, position=i, text=t)
+                for i, t in enumerate(steps)
+            ])
+        new_cover = self.object.cover_image.name if self.object.cover_image else None
+        if old_cover and old_cover != new_cover:
+            self.object._meta.get_field("cover_image").storage.delete(old_cover)
+        messages.success(self.request, "Service saved successfully.")
+        return response
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Please correct the errors below.")
+        return super().form_invalid(form)
+
+
+class StateServiceCreateView(StateServiceDetailsFormMixin, AdminOrHeadOfficeRequiredMixin, CreateView):
+    model = StateService
+
+    def form_valid(self, form):
+        state = get_object_or_404(AddState, slug=self.kwargs["state_slug"])
         form.instance.state = state
         return super().form_valid(form)
 
@@ -2179,22 +2398,12 @@ class StateServiceCreateView(AdminOrHeadOfficeRequiredMixin, CreateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["state"] = AddState.objects.get(slug=self.kwargs["state_slug"])
+        context["state"] = get_object_or_404(AddState, slug=self.kwargs["state_slug"])
         return context
 
 
-class StateServiceUpdateView(AdminOrHeadOfficeRequiredMixin, UpdateView):
+class StateServiceUpdateView(StateServiceDetailsFormMixin, AdminOrHeadOfficeRequiredMixin, UpdateView):
     model = StateService
-    fields = ["service_name", "service_logo", "service_link", "is_active", "is_popular"]
-    template_name = "web/admin_panel/services/stateservice_form.html"
-
-    def form_valid(self, form):
-        # Proceed to save if the form is valid
-        return super().form_valid(form)
-
-    def form_invalid(self, form):
-        print(form.errors)  # Print form errors for debugging
-        return super().form_invalid(form)
 
     def get_success_url(self):
         state_slug = self.object.state.slug
@@ -2203,11 +2412,30 @@ class StateServiceUpdateView(AdminOrHeadOfficeRequiredMixin, UpdateView):
         )
 
 
+class StateServiceDetailsAPIView(LoginRequiredMixin, View):
+    """Read-only JSON details for one service (cover, description, ordered steps).
+
+    Any logged-in user (head office and franchise dashboards) may read it; creating,
+    editing and deleting remain restricted to AdminOrHeadOfficeRequiredMixin views."""
+
+    def get(self, request, pk):
+        service = get_object_or_404(
+            StateService.objects.prefetch_related("steps"), pk=pk
+        )
+        return JsonResponse({
+            "id": service.pk,
+            "name": service.service_name,
+            "cover_image": service.cover_image.url if service.cover_image else "",
+            "description": service.description or "",
+            "steps": [st.text for st in service.steps.all()],
+        })
+
+
 from django.http import JsonResponse
 from django.urls import reverse_lazy
 from django.views.generic import DeleteView
 from django.shortcuts import redirect
-from .models import StateService
+from .models import StateService, StateServiceStep
 
 class StateServiceDeleteView(AdminOrHeadOfficeRequiredMixin, DeleteView):
     model = StateService
@@ -2220,10 +2448,14 @@ class StateServiceDeleteView(AdminOrHeadOfficeRequiredMixin, DeleteView):
     def post(self, request, *args, **kwargs):
         # Get the object to delete
         self.object = self.get_object()
-        self.object.delete()
+        success_url = self.get_success_url()
+        cover = self.object.cover_image.name if self.object.cover_image else None
+        self.object.delete()  # steps removed by FK CASCADE
+        if cover:
+            StateService._meta.get_field("cover_image").storage.delete(cover)
 
         # Redirect to the success URL after deletion
-        return redirect(self.get_success_url())
+        return redirect(success_url)
 
 
 
@@ -2338,7 +2570,6 @@ class DistrictDashboardView(KeralaRequiredMixin, TemplateView):
         except ObjectDoesNotExist:
             raise Http404("User has no associated centre.")
 
-        latest_news = LatestNewsCentre.objects.all()
         popular_services = StateService.objects.filter(is_popular=True, is_active=True)
         total_service = StateService.objects.count()
         ac_master = Table_Accountsmaster.objects.filter(user=self.request.user).first()
@@ -2347,7 +2578,7 @@ class DistrictDashboardView(KeralaRequiredMixin, TemplateView):
             {
                 "banners": Banner.objects.filter(is_active=True),
                 "online_classes": OnlineClass.objects.filter(is_active=True).order_by("-created_at")[:3],
-                "latest_news": latest_news,
+                "latest_news_top": LatestNewsCentre.objects.order_by("-created_at", "-pk")[:5],
                 "district_detail": district_detail,
                 "popular_services": popular_services,
                 "last_login": user.last_login if user.centre else None,
@@ -2365,6 +2596,31 @@ class DistrictDashboardView(KeralaRequiredMixin, TemplateView):
         context["ip"] = ip
 
         return context
+
+
+class FranchiseLatestNewsView(KeralaRequiredMixin, TemplateView):
+    """View All: every Latest News item published by Head Office (newest first)."""
+    template_name = "web/franchise/latest_news.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["news_items"] = LatestNewsCentre.objects.order_by("-created_at", "-pk")
+        return context
+
+
+class FranchiseLatestNewsThumbView(KeralaRequiredMixin, View):
+    """Cached small thumbnail so cards don't download full-size uploads."""
+
+    def get(self, request, pk):
+        news = get_object_or_404(LatestNewsCentre, pk=pk)
+        try:
+            path = thumb_path(news)
+            response = FileResponse(open(path, "rb"), content_type="image/jpeg")
+        except (OSError, ValueError):  # missing file or unreadable/corrupt image
+            logger.warning("News thumbnail unavailable for %s", pk, exc_info=True)
+            raise Http404("Image not available.")
+        response["Cache-Control"] = "private, max-age=86400"
+        return response
 
 
 class CenterWalletHistoryView(KeralaRequiredMixin, TemplateView):
@@ -2563,7 +2819,8 @@ class CenterAddWalletView(KeralaRequiredMixin, TemplateView):
 
 
 class DownloadFormListView(ListView):
-    """Public. Centres see it inside their dashboard, everyone else on a plain page."""
+    """Centres see only forms for their own state/service inside their dashboard;
+    everyone else sees the unrestricted public forms."""
 
     model = DownloadForm
     context_object_name = "download_forms"
@@ -2576,24 +2833,63 @@ class DownloadFormListView(ListView):
             return ["web/franchise/download_form_list.html"]
         return ["web/home/download_forms.html"]
 
+    def _service_filter(self, state):
+        """Selected service name, only if it is really offered in the user's state."""
+        wanted = (self.request.GET.get("service") or "").strip().lower()
+        if not wanted:
+            return None
+        for service in services_for_state(state):
+            if service.service_name.strip().lower() == wanted:
+                return service.service_name
+        return None  # unknown / other state's service: ignored
+
     def get_queryset(self):
-        forms = DownloadForm.objects.all()
-        return forms if self._is_centre() else forms.filter(is_active=True)
+        if not self._is_centre():
+            return public_forms()
+        self.centre_state = state_for_user(self.request.user)
+        self.selected_service = self._service_filter(self.centre_state)
+        return forms_for_state(self.centre_state, self.selected_service)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self._is_centre():
+            seen, names = set(), []
+            for service in services_for_state(self.centre_state):
+                key = service.service_name.strip().lower()
+                if key not in seen:
+                    seen.add(key)
+                    names.append(service.service_name.strip())
+            context["centre_state"] = self.centre_state
+            context["filter_services"] = names
+            context["selected_service"] = self.selected_service or ""
+        return context
 
 
 class DownloadFileView(View):
-    """Public download of a published form. Only DownloadForm files are served."""
+    """Serves a form's PDF only to users who are eligible for it."""
+
+    def _allowed(self, request, download_form):
+        user = request.user
+        if not user.is_authenticated:
+            return download_form.is_active and download_form.all_states and download_form.all_services
+        usertype = getattr(user, "usertype", None)
+        if user.is_superuser or usertype in ("Administrator", "HeadOffice"):
+            return True
+        if usertype == "centre":
+            state = state_for_user(user)
+            return forms_for_state(state).filter(pk=download_form.pk).exists()
+        return download_form.is_active and download_form.all_states and download_form.all_services
 
     def get(self, request, *args, **kwargs):
-        forms = DownloadForm.objects.all()
-        if not request.user.is_authenticated:
-            forms = forms.filter(is_active=True)
-        download_form = get_object_or_404(forms, pk=kwargs["pk"])
+        download_form = get_object_or_404(DownloadForm, pk=kwargs["pk"])
+        if not self._allowed(request, download_form):
+            raise Http404("This file is not available.")  # 404, not 403: don't reveal it exists
         try:
-            handle = open(download_form.pdf.path, "rb")
+            handle = download_form.pdf.open("rb")
         except (OSError, ValueError):
             raise Http404("This file is not available.")
-        return FileResponse(handle, as_attachment=True)
+        filename = os.path.basename(download_form.pdf.name)
+        return FileResponse(handle, as_attachment=True, filename=filename, content_type="application/pdf")
 
 
 class SoftwareView(KeralaRequiredMixin, TemplateView):
@@ -2605,14 +2901,29 @@ class OnlineClassView(KeralaRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-
-        # Retrieve necessary data
-        onlineclass = OnlineClass.objects.all()
-
-        context = {
-            "onlineclass": onlineclass,
-        }
+        context["onlineclass"] = OnlineClass.objects.filter(is_active=True).order_by("-created_at", "-pk")
         return context
+
+
+class OnlineClassVideoView(LoginRequiredMixin, View):
+    """Streams an uploaded class video (with Range support) to eligible users only:
+    signed-in centres and Head Office / Administrator. The storage path is never exposed."""
+
+    def get(self, request, pk):
+        usertype = getattr(request.user, "usertype", None)
+        is_admin = request.user.is_superuser or usertype in ("Administrator", "HeadOffice")
+        if not (is_admin or usertype == "centre"):
+            raise Http404("This video is not available.")
+        qs = OnlineClass.objects.filter(video_type=OnlineClass.VIDEO_UPLOAD)
+        if not is_admin:
+            qs = qs.filter(is_active=True)
+        oc = get_object_or_404(qs, pk=pk)
+        if not oc.video_file:
+            raise Http404("This video is not available.")
+        try:
+            return stream_video(request, oc.video_file)
+        except (OSError, ValueError):
+            raise Http404("This video is not available.")
 
 
 class SoftwaresView(KeralaRequiredMixin, ListView):
@@ -2692,6 +3003,26 @@ class CenterWalletView(KeralaRequiredMixin, TemplateView):
         return context
 
 
+def _my_state_for(request):
+    """The signed-in centre's own AddState (resolved from its profile), else None."""
+    if not request.user.is_authenticated or getattr(request.user, "usertype", None) != "centre":
+        return None
+    state = state_for_user(request.user)
+    return state if state is not None and state.slug else None
+
+
+class MyStateServicesView(KeralaRequiredMixin, View):
+    """The single entry point for every "Service" link on the franchise dashboard:
+    opens the signed-in centre's own state, or All States if it can't be resolved."""
+
+    def get(self, request):
+        state = _my_state_for(request)
+        if state is None:
+            messages.info(request, "Your centre's state could not be found. Please choose a state below.")
+            return redirect("web:state_list")
+        return redirect("web:state_detail", slug=state.slug)
+
+
 class StateListView(ListView):
     model = AddState
     template_name = "web/franchise/services/state_list.html"
@@ -2703,6 +3034,11 @@ class StateListView(ListView):
             service_count=Count("services")
         ).order_by("pk")
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["my_state"] = _my_state_for(self.request)
+        return context
+
 
 class StateDetailView(DetailView):
     model = AddState
@@ -2710,6 +3046,13 @@ class StateDetailView(DetailView):
     context_object_name = "state"
     slug_field = "slug"
     slug_url_kwarg = "slug"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        my_state = _my_state_for(self.request)
+        context["my_state"] = my_state
+        context["is_my_state"] = my_state is not None and my_state.pk == self.object.pk
+        return context
 
 
 import pdfkit
@@ -2719,6 +3062,10 @@ from django.templatetags.static import static
 from django.views.decorators.csrf import csrf_exempt
 
 from .constants import PaymentStatus
+from .online_class_media import stream_video
+from .news_thumbs import thumb_path
+from .download_forms import (forms_for_state, public_forms, services_for_state,
+                             state_for_user)
 
 
 class DistrictProfileView(KeralaRequiredMixin, TemplateView):

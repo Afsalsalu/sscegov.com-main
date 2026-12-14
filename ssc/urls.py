@@ -43,6 +43,26 @@ urlpatterns = [
 
 ]+static(settings.STATIC_URL,document_root=settings.STATIC_ROOT)+static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
+# static() adds nothing when DEBUG is False, so uploaded media (service logos,
+# cover images) 404ed without a front-end web server. Serve it explicitly; where
+# nginx already maps MEDIA_URL it answers first and this route is never reached.
+from django.urls import re_path
+from django.http import Http404 as _Http404
+from django.views.static import serve as _serve_static
+
+
+def _serve_media(request, path, document_root=None):
+    # class videos are streamed through an access-checked view, never by raw URL
+    if path.startswith("media/onlineclass/videos/"):
+        raise _Http404("Not found")
+    return _serve_static(request, path, document_root=document_root)
+
+
+urlpatterns += [
+    re_path(r"^%s(?P<path>.*)$" % settings.MEDIA_URL.lstrip("/"), _serve_media,
+            {"document_root": settings.MEDIA_ROOT}),
+]
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

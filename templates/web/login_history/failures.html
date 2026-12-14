@@ -1,0 +1,28 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/login_history/_open.html" %}
+<h1>Failed Login Attempts</h1>
+<p class="sub">Invalid credentials, CAPTCHA failures and inactive-account attempts on the centre login page. Passwords are never stored.</p>
+{% include "web/login_history/_nav.html" with nav="failed" %}
+<form method="get" class="eq-card eq-filter">
+  <div><label>Username attempted</label><input type="search" name="username" value="{{ username }}" maxlength="100"></div>
+  <div><label>Centre name / ID</label><input type="search" name="centre" value="{{ centre }}" maxlength="100"></div>
+  <div><label>From</label><input type="date" name="from" value="{{ d_from }}"></div>
+  <div><label>To</label><input type="date" name="to" value="{{ d_to }}"></div>
+  <div style="flex:0 0 auto"><button class="eq-btn" type="submit">Filter</button></div>
+</form>
+<div class="eq-bar"><span>{{ page.paginator.count }} attempt(s)</span>
+<span><a class="eq-btn sec sm" href="{% url 'web:login_history_export' 'failures' 'excel' %}?{{ qs }}">Export Excel</a>
+<a class="eq-btn sec sm" href="{% url 'web:login_history_export' 'failures' 'pdf' %}?{{ qs }}">Export PDF</a></span></div>
+<div class="tw"><table><thead><tr><th>Username</th><th>Centre</th><th>When</th><th>IP Address</th><th>Browser / Device</th><th>Reason</th></tr></thead><tbody>
+{% for f in page %}<tr>
+<td>{{ f.username_attempted|default:"—" }}</td>
+<td>{% if f.centre %}<a href="{% url 'web:login_history_detail' f.centre_id %}">{{ f.centre.centre_name|default:f.centre.name }}</a>{% else %}—{% endif %}</td>
+<td>{{ f.attempted_at|date:"d M Y, H:i" }}</td><td>{{ f.ip_address|default:"—" }}</td>
+<td style="max-width:320px">{{ f.user_agent|default:"—" }}</td><td>{{ f.get_failure_reason_display }}</td></tr>
+{% empty %}<tr><td colspan="6">No failed attempts.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page.paginator.num_pages > 1 %}<div class="eq-pager">
+{% if page.has_previous %}<a class="eq-btn sec sm" href="?page={{ page.previous_page_number }}&{{ qs }}">Previous</a>{% endif %}
+<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="eq-btn sec sm" href="?page={{ page.next_page_number }}&{{ qs }}">Next</a>{% endif %}</div>{% endif %}
+{% include "web/login_history/_close.html" %}{% endblock %}

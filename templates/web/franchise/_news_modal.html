@@ -1,0 +1,46 @@
+{% comment %}Shared Latest News popup. Any element with data-news-open opens it
+(data-title, data-content, data-date, data-image = full image URL, loaded only when opened).{% endcomment %}
+<style>
+body.nw-open{overflow:hidden}
+#nwModal{position:fixed;inset:0;z-index:1060;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(8,18,40,.7)}
+#nwModal.open{display:flex}
+.nw-dialog{position:relative;width:100%;max-width:680px;max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.4)}
+.nw-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:22px;line-height:34px;cursor:pointer;padding:0}
+.nw-close:hover,.nw-close:focus-visible{background:#0d5be1;outline:2px solid #fff;outline-offset:2px}
+.nw-scroll{overflow-y:auto}
+.nw-img{display:block;width:100%;max-height:60vh;object-fit:contain;background:#eef3fb}
+.nw-body{padding:16px 20px 22px}
+.nw-body time{display:block;font-size:12px;color:#64748b;margin-bottom:6px}
+.nw-body h2{margin:0 0 8px;font-size:20px;font-weight:700;color:#102a56;overflow-wrap:anywhere}
+.nw-body p{margin:0;line-height:1.6;color:#33415c;white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:576px){#nwModal{padding:0;align-items:flex-end}.nw-dialog{border-radius:14px 14px 0 0;max-height:96vh}.nw-body{padding:14px}}
+</style>
+<div id="nwModal" aria-hidden="true">
+  <div class="nw-dialog" role="dialog" aria-modal="true" aria-labelledby="nwTitle">
+    <button type="button" class="nw-close" id="nwClose" aria-label="Close news">&times;</button>
+    <div class="nw-scroll">
+      <img class="nw-img" id="nwImg" alt="" hidden>
+      <div class="nw-body"><time id="nwDate"></time><h2 id="nwTitle"></h2><p id="nwText"></p></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var m=document.getElementById('nwModal'),img=document.getElementById('nwImg'),last=null;
+  function open(b){
+    last=b;var d=b.dataset;
+    document.getElementById('nwTitle').textContent=d.title||'';
+    document.getElementById('nwText').textContent=d.content||'';
+    document.getElementById('nwDate').textContent=d.date||'';
+    if(d.image){img.hidden=false;img.alt=d.title||'';img.onerror=function(){img.hidden=true;};img.src=d.image;}else{img.hidden=true;img.removeAttribute('src');}
+    m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.classList.add('nw-open');document.getElementById('nwClose').focus();
+  }
+  function close(){m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.classList.remove('nw-open');img.removeAttribute('src');if(last)last.focus();}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-news-open]');
+    if(b){e.preventDefault();open(b);return;}
+    if(e.target===m||e.target.id==='nwClose')close();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&m.classList.contains('open'))close();});
+})();
+</script>

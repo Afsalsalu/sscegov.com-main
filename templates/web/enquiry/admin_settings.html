@@ -1,0 +1,12 @@
+{% extends "web/admin_panel/base.html" %}
+{% block content %}{% include "web/enquiry/_open.html" %}
+<div class="eq-bar"><div><h1>Enquiry Settings</h1><div class="sub">Where new centre enquiries and replies are emailed.</div></div>
+<a class="eq-btn sec" href="{% url 'web:enquiry_admin_list' %}">Back to Enquiries</a></div>
+{% if not email_enabled %}<div class="eq-note">Email notifications for enquiries are currently disabled. This address is saved but not used until they are re-enabled.</div>{% endif %}
+<form method="post" class="eq-card" novalidate style="max-width:560px">{% csrf_token %}
+<label for="id_admin_notification_email">Admin notification email</label>
+<input type="email" id="id_admin_notification_email" name="admin_notification_email" value="{{ form.admin_notification_email.value|default:'' }}" class="{% if form.admin_notification_email.errors %}inv{% endif %}">
+{% for e in form.admin_notification_email.errors %}<div class="err">{{ e }}</div>{% endfor %}
+<p class="sub" style="margin-top:6px">Leave empty to stop admin email notifications (tickets are still saved and listed).</p>
+<button class="eq-btn" type="submit">Save</button></form>
+{% include "web/enquiry/_close.html" %}{% endblock %}

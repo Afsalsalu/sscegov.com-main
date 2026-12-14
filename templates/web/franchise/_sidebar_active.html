@@ -5,7 +5,8 @@
   var links = Array.prototype.slice.call(document.querySelectorAll("#navbar-nav a[href^='/']"));
   /* Pages that live under a menu item but not under its URL. */
   var aliases = [
-    ["/franchise-dashboard/services/", "{% url 'web:state_list' %}"],
+    ["/franchise-dashboard/services/", "{% url 'web:my_state_services' %}"],
+    ["/franchise-dashboard/all-states/", "{% url 'web:my_state_services' %}"],
     ["/franchise-dashboard/add-wallet/", "{% url 'web:wallet' %}"]
   ];
   aliases.forEach(function (a) { if (path.indexOf(a[0]) === 0) { path = a[1]; } });
